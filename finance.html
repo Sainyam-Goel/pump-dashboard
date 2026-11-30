@@ -687,7 +687,7 @@ function renderCashFlow(present) {
 }
 
 function renderSettlements(start, end) {
-  const rows=digitalSales.filter(row=>row.date>=start && row.date<=financeModel.shiftDate(end,1));
+  const rows=digitalSales.filter(row=>row.date>=start && row.date<=end);
   const claims=ledger.filter(row=>row.date>=start && row.date<=end);
   let html='';
   for(const [provider,key,label] of [['phonepe','phonepe','PhonePe'],['cc_machine','hdfc_card','Card']]){
