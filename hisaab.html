@@ -153,7 +153,7 @@ td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
 <body>
 <header>
   <button id="prev" title="Previous page (←)">◀</button>
-  <select id="pick" aria-label="Page" title="❌ a sum fails or a source differs · ✅ nothing flagged · ✗ failed sums · ≠ sources that differ · ✎ your notes"></select>
+  <select id="pick" aria-label="Page" title="❌ a sum fails or a source differs · · no difference flagged · ✗ failed sums · ≠ sources that differ · ✎ your notes"></select>
   <button id="next" title="Next page (→)">▶</button>
   <label title="Only pages with a failed sum, a source that differs, or your notes"><input type="checkbox" id="only"> Only pages to look at</label>
   <label title="Also list the pages from before the fiscal year starts on 1 April"><input type="checkbox" id="early"> Show Feb–Mar</label>
@@ -411,7 +411,7 @@ function remembered() {
 
 function optLabel(p) {
   const f = [p.failed ? `✗${p.failed}` : '', p.differs ? `≠${p.differs}` : '', p.notes ? `✎${p.notes}` : ''].filter(Boolean).join(' ');
-  return `${p.failed || p.differs ? '❌' : '✅'}${p.new ? ' 🆕' : ''} ${day(p.date)}${f ? '   ' + f : ''}${p.boxed ? '' : '   · no boxes yet'}`;
+  return `${p.failed || p.differs ? '❌' : '·'}${p.new ? ' 🆕' : ''} ${day(p.date)}${f ? '   ' + f : ''}${p.boxed ? '' : '   · no boxes yet'}`;
 }
 
 function fillPicker() {
@@ -426,6 +426,7 @@ function fillPicker() {
 async function loadIndex() {
   const j = await getJSON('/api/index');
   S.index = j.pages;
+  S.bankCoverage = j.bank_coverage;
   fillPicker();
   const fy = j.pages.filter(p => p.date >= FY_START), unboxed = j.pages.filter(p => !p.boxed).length;
   $('#snap').textContent = `❌ ${fy.filter(p => p.failed || p.differs).length} of ${fy.length} pages since 1 Apr` +
@@ -535,12 +536,23 @@ function checksBox(p) {
   return `<div class="box"><div class="btitle">Page sums</div>${bad}${good}${none}${why}</div>`;
 }
 
+function bankEvidence(date, ranges) {
+  if (!Array.isArray(ranges)) return '<div class="muted">Bank statement coverage unavailable for this snapshot.</div>';
+  return [['hdfc', 'HDFC'], ['coop', 'Co-op']].map(([key, name]) => {
+    const rows = ranges.filter(r => r.source === key);
+    const match = rows.find(r => r.start <= date && date <= r.finish);
+    const latest = rows.map(r => r.finish).sort().pop();
+    const status = match ? 'Statement covers this date' : 'No statement covers this date';
+    return `<div class="item"><b>${name}</b> · ${status}${latest ? ' · latest through ' + day(latest, true) : ''}</div>`;
+  }).join('');
+}
+
 function sourcesBox(p) {
   const iras = p.iras || [];  // pages published before 2 Nov have none
-  if (!p.sources.length && !p.others.length && !iras.length) return '';
+  const banks = bankEvidence(p.date, S.bankCoverage);
   const ud = p.sources.filter(s => s.kind === 'udhar'), found = ud.filter(s => s.status === 'verified' || s.status === 'shifted');
   const missing = ud.filter(s => s.status === 'differs'), apart = ud.filter(s => s.status === 'shifted').length;
-  const udSt = missing.length ? 'differs' : found.length ? 'verified' : 'uncovered';
+  const udSt = missing.length ? 'differs' : found.length === ud.length ? 'verified' : 'uncovered';
   const udRow = !ud.length ? '' : `<div class="item st-${udSt}" data-places="${ud.map(s => s.places[0]).join(' ')}">` +
     `<span class="ic">${ST[udSt][0]}</span> <b>Udhar against IRAS's sales</b> ${found.length} of ${ud.length} found` +
     (apart ? `<span class="muted"> · ${apart} on the day either side</span>` : '') +
@@ -548,7 +560,7 @@ function sourcesBox(p) {
     (ud.length - found.length - missing.length ? `<span class="muted"> · ${ud.length - found.length - missing.length} on a day IRAS missed</span>` : '') +
     '<span class="muted"> · click a line for its sale</span></div>';
   const kh = p.sources.filter(s => s.kind === 'khata'), khFound = kh.filter(s => s.status === 'verified' || s.status === 'shifted');
-  const khOff = kh.filter(s => s.status === 'differs'), khSt = khOff.length ? 'differs' : 'verified';
+  const khOff = kh.filter(s => s.status === 'differs'), khSt = khOff.length ? 'differs' : khFound.length === kh.length ? 'verified' : 'uncovered';
   const khRow = !kh.length ? '' : `<div class="item st-${khSt}" data-places="${kh.map(s => s.places[0]).join(' ')}">` +
     `<span class="ic">${ST[khSt][0]}</span> <b>Udhar and repayments against the credit khata</b> ${khFound.length} of ${kh.length} found` +
     (kh.some(s => s.status === 'shifted') ? `<span class="muted"> · ${kh.filter(s => s.status === 'shifted').length} on another day</span>` : '') +
@@ -562,7 +574,7 @@ function sourcesBox(p) {
   const gap = none.length ? `<div class="item st-uncovered"><span class="ic">○</span> <span class="muted">No data for this day: ${esc(none.join(', '))}</span></div>` : '';
   const own = iras.length ? '<div class="btitle sub">IRAS’s own data</div>' + iras.map(x =>
     `<div class="item st-${x.status}"><span class="ic">${ST[x.status][0]}</span> ${esc(x.text)}</div>`).join('') : '';
-  return `<div class="box"><div class="btitle">Other sources</div>${rows}${udRow}${khRow}${gap}${own}${p.others.map(o => `<div class="other">${esc(o)}</div>`).join('')}</div>`;
+  return `<div class="box"><div class="btitle">Other sources</div>${banks}${rows}${udRow}${khRow}${gap}${own}${p.others.map(o => `<div class="other">${esc(o)}</div>`).join('')}</div>`;
 }
 
 function pageNoteBox(p) {
@@ -750,11 +762,11 @@ function step(dir) {
 
 const monthName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
-function sumCell(s, u, tol, offDays) {
-  if (!s.days) return '<td class="muted" title="No data from the other side for these days">–</td>';
-  const cls = tol == null ? '' : Math.abs(s.diff) > tol ? 'warn' : 'okc';
+function sumCell(s, pages, u, tol, offDays) {
+  if (!s.days) return `<td class="muted">0 of ${pages} compared</td>`;
+  const cls = tol == null ? '' : Math.abs(s.diff) > tol ? 'warn' : s.days === pages ? 'okc' : '';
   const off = offDays && s.off ? `<div class="sub">${s.off} day${s.off > 1 ? 's' : ''} off</div>` : '';
-  return `<td class="${cls}" title="${s.days} days compared · page total ${val(s.page, u)}">${diff(s.diff, u)}${off}</td>`;
+  return `<td class="${cls}" title="${s.days} days compared · page total ${val(s.page, u)}">${diff(s.diff, u)}${off}${s.days < pages ? `<div class="sub">${s.days} of ${pages} compared</div>` : ''}</td>`;
 }
 
 async function showMonths() {
@@ -775,14 +787,14 @@ async function showMonths() {
     for (const k of keys) for (const f in total.sums[k]) total.sums[k][f] += m.sums[k][f];
   }
   const review = r => r.ok + r.differs + r.to_check ? `✓${r.ok} ✗${r.differs} ?${r.to_check}` : '<span class="muted">–</span>';
-  const vinay = v => !v.days ? '<td class="muted" title="HDFC statement not loaded for these days">no HDFC data</td>'
-    : `<td class="${Math.abs(v.page - v.hdfc) > 100 ? 'warn' : 'okc'}" title="page ${inr(v.page)} · HDFC ${inr(v.hdfc)}">${diff(Math.round((v.page - v.hdfc) * 100) / 100, '₹')}</td>`;
+  const vinay = (v, pages) => !v.days ? '<td class="muted" title="HDFC statement not loaded for these days">no HDFC data</td>'
+    : `<td class="${Math.abs(v.page - v.hdfc) > 100 ? 'warn' : v.days === pages ? 'okc' : ''}" title="page ${inr(v.page)} · HDFC ${inr(v.hdfc)}">${diff(Math.round((v.page - v.hdfc) * 100) / 100, '₹')}${v.days < pages ? `<div class="sub">${v.days} of ${pages} compared</div>` : ''}</td>`;
   const cells = m => `<td>${m.pages}</td><td class="${m.flagged ? 'bad' : 'okc'}">` +
     (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first flagged page">${m.flagged} ❌</a>` : m.flagged ? `${m.flagged} ❌` : '0') +
     `</td><td class="${m.failed ? 'bad' : 'okc'}">${m.failed}</td><td>${review(m.review)}</td>` +
-    sumCell(m.sums.phonepe, '₹', 100, true) + sumCell(m.sums.card, '₹', 100) + sumCell(m.sums.deposits, '₹', 100, true) + vinay(m.vinay) +
+    sumCell(m.sums.phonepe, m.pages, '₹', 100, true) + sumCell(m.sums.card, m.pages, '₹', 100) + sumCell(m.sums.deposits, m.pages, '₹', 100, true) + vinay(m.vinay, m.pages) +
     `<td class="${m.unmatched ? 'warn' : 'muted'}" title="Udhar parties' bank and co-op receipts written on no page">${m.unmatched ? inr(m.unmatched) : '–'}</td>` +
-    sumCell(m.sums.sales, '₹') + sumCell(m.sums.hsd_litres, 'L') + sumCell(m.sums.ms_litres, 'L') +
+    sumCell(m.sums.sales, m.pages, '₹') + sumCell(m.sums.hsd_litres, m.pages, 'L') + sumCell(m.sums.ms_litres, m.pages, 'L') +
     `<td class="${m.testing_off ? 'warn' : 'okc'}">${m.testing_off}</td>` + (!m.iras ? '<td class="muted">–</td>' :
     `<td class="${m.iras.days ? 'warn' : 'okc'}" title="${m.iras.estimated ? inr(m.iras.estimated) + ' of sales estimated from the meters' : 'Nothing estimated'}">${m.iras.days}</td>`) +
     (!m.udhar ? '<td class="muted">–</td>' : `<td class="${m.udhar.off ? 'warn' : 'okc'}" title="${m.udhar.lines - m.udhar.off} of ${m.udhar.lines} udhar entries found among IRAS's sales">${m.udhar.off}</td>`) +
