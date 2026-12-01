@@ -155,7 +155,8 @@ td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
   <button id="prev" title="Previous page (←)">◀</button>
   <select id="pick" aria-label="Page" title="❌ a sum fails or a source differs · · no difference flagged · ✗ failed sums · ≠ sources that differ · ✎ your notes"></select>
   <button id="next" title="Next page (→)">▶</button>
-  <label title="Only pages with a failed sum, a source that differs, or your notes"><input type="checkbox" id="only"> Only pages to look at</label>
+  <label title="Show differences, OCR disputes, checks awaiting evidence and pages with notes"><input type="checkbox" id="only"> Needs review</label>
+  <label>Go to date <input type="date" id="goDate"></label>
   <label title="Also list the pages from before the fiscal year starts on 1 April"><input type="checkbox" id="early"> Show Feb–Mar</label>
   <button id="monthsBtn" title="Month summary">Months</button>
   <button id="inboxBtn" title="Upload new hisaab photos and statements">Add files</button>
@@ -173,8 +174,8 @@ td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
   <span id="saveState" class="muted"></span>
 </header>
 <main>
-  <div id="photoPane"><div id="stage"><img id="photo" alt="Page photo"><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
-  <aside id="side"><div id="content"></div><div id="detail"></div></aside>
+  <div id="photoPane"><div id="photoMessage" class="muted" role="status"></div><div id="stage"><img id="photo" alt="Page photo"><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
+  <aside id="side"><div id="pageMessage" role="status"></div><div id="content"></div><div id="detail"></div></aside>
   <section id="months" hidden></section>
   <section id="inbox" hidden></section>
   <section id="khata" hidden></section>
@@ -211,9 +212,9 @@ const ITEM = { opening_cash: 'Opening cash', hsd_amount: 'HSD sale', ms_amount: 
   liters_before_testing: 'Litres', testing_liters: 'Testing', sale_liters: 'Sale litres', rate: 'Rate', amount: 'Amount' };
 const SIGN = { '+': '+', '-': '−', '=': '=' };
 const ST = { verified: ['●', 'Matches'], shifted: ['●', 'Matches across neighbouring days'], differs: ['●', 'Differs'],
-  close: ['◐', 'Close: agrees by month'], estimated: ['◐', 'Estimated: IRAS missed part of the day'],
-  uncovered: ['○', 'No data for this day'] };
-const shiftNote = s => s.run ? ` · the same money is a day apart: ${s.run.map(([d, x]) => `${day(d)} ${diff(x, s.unit)}`).join(', ')} net to zero` : '';
+  close: ['◐', 'Review in context'], estimated: ['◐', 'Estimated: IRAS missed part of the day'],
+  uncovered: ['○', 'Comparison unavailable'] };
+const shiftNote = s => s.run ? ` · differences offset across days: ${s.run.map(([d, x]) => `${day(d)} ${diff(x, s.unit)}`).join(', ')}` : '';
 const STATUS = { to_check: 'To check', ok: 'OK on paper', differs: 'Differs' };
 const CAT_BY = { rule: 'Category from the rules', label: 'Your category for every line written so', line: 'Your category for this line' };
 const FUEL_BY = { written: 'Written on the page', rate: 'Not written; worked out from the rate', default: 'Not written; HSD, as udhar usually is' };
@@ -222,7 +223,7 @@ const kindOf = l => l.section === 'note' ? (l.item === 'stock_note' ? 'Stock not
   : l.section === 'check' && l.item === 'other' ? 'Other' : l.item === 'entry' ? '' : (ITEM[l.item] ?? l.item ?? '');
 const statusClass = l => l.check === 'fail' ? 'fail' : l.source === 'differs' ? 'differs'
   : l.source === 'verified' || l.source === 'shifted' ? 'verified' : '';
-const flagged = p => p.failed || p.differs || p.notes || p.new;
+const flagged = p => p.failed || p.differs || p.notes || p.new || p.disputed || p.pending || p.iras_flags || p.unreviewed;
 const shown = p => p.date === S.date || ((p.date >= FY_START || $('#early').checked) && (!$('#only').checked || flagged(p)));
 
 function describe(l) {
@@ -372,12 +373,19 @@ async function saveChoice(place, category, scope) {  // hosted: a category for t
 }
 
 function showPhoto(d) {
-  if (!HOSTED) return void ($('#photo').src = '/photo/' + d + '.jpg');
-  URL.revokeObjectURL($('#photo').src);  // a blob fetched under the session: no link that works without the login
-  $('#photo').removeAttribute('src');
+  const photo = $('#photo'), message = $('#photoMessage');
+  URL.revokeObjectURL(photo.src);
+  photo.removeAttribute('src');
+  photo.onload = () => { if (S.date === d) message.textContent = ''; };
+  const unavailable = () => { if (S.date === d) message.textContent = 'Photo unavailable. The transcribed page is still shown.'; };
+  photo.onerror = unavailable;
+  message.textContent = 'Loading photo…';
+  if (!HOSTED) return void (photo.src = '/photo/' + d + '.jpg');
   DB.storage.from(BUCKET).download(`photos/${d}.jpg`).then(({ data }) => {
-    if (data && S.date === d) $('#photo').src = URL.createObjectURL(data);
-  });
+    if (S.date !== d) return;
+    if (data) photo.src = URL.createObjectURL(data);
+    else unavailable();
+  }).catch(unavailable);
 }
 
 async function signIn() {
@@ -410,7 +418,8 @@ function remembered() {
 }
 
 function optLabel(p) {
-  const f = [p.failed ? `✗${p.failed}` : '', p.differs ? `≠${p.differs}` : '', p.notes ? `✎${p.notes}` : ''].filter(Boolean).join(' ');
+  const f = [p.failed ? `✗${p.failed}` : '', p.differs ? `≠${p.differs}` : '', p.notes ? `✎${p.notes}` : '',
+    p.disputed ? `OCR ${p.disputed}` : '', p.pending || p.iras_flags || p.unreviewed ? 'review' : ''].filter(Boolean).join(' ');
   return `${p.failed || p.differs ? '❌' : '·'}${p.new ? ' 🆕' : ''} ${day(p.date)}${f ? '   ' + f : ''}${p.boxed ? '' : '   · no boxes yet'}`;
 }
 
@@ -427,18 +436,40 @@ async function loadIndex() {
   const j = await getJSON('/api/index');
   S.index = j.pages;
   S.bankCoverage = j.bank_coverage;
+  S.sourceCoverage = j.source_coverage;
   fillPicker();
   const fy = j.pages.filter(p => p.date >= FY_START), unboxed = j.pages.filter(p => !p.boxed).length;
   $('#snap').textContent = `❌ ${fy.filter(p => p.failed || p.differs).length} of ${fy.length} pages since 1 Apr` +
     `${unboxed ? ` · ${unboxed} without boxes` : ''} · data from ${j.pulled.replace('T', ' ')}`;
 }
 
-async function openPage(d) {
-  const p = await getJSON('/api/page?date=' + d);
+async function openPage(d, notice = '') {
+  const request = S.pageRequest = (S.pageRequest || 0) + 1;
+  const status = $('#pageMessage');
+  if (!S.index.some(p => p.date === d)) {
+    status.textContent = `No published page for ${day(d, true)}.` + (S.date ? ` Still showing ${day(S.date, true)}.` : '');
+    return;
+  }
+  status.textContent = `Loading ${day(d)}…`;
+  let p;
+  try {
+    p = await getJSON('/api/page?date=' + d);
+    if (p.date !== d) throw new Error('Published page date differs from requested date');
+  } catch (e) {
+    if (request === S.pageRequest) {
+      status.textContent = `Could not load ${day(d, true)}. Select the date again to retry.` +
+        (S.date ? ` Still showing ${day(S.date, true)}.` : '');
+      if (S.date) $('#pick').value = S.date;
+    }
+    return;
+  }
+  if (request !== S.pageRequest) return;
   S.date = d; S.page = p; S.sel = null;
   S.by = Object.fromEntries(p.lines.map(l => [l.place, l]));
   history.replaceState(null, '', '#' + d);
   $('#pick').value = d;
+  $('#goDate').value = d;
+  status.textContent = notice;
   showPhoto(d);
   drawBoxes();
   renderSide();
@@ -472,10 +503,17 @@ function marks(l) {
   if (l.resolution === 'photo') out.push(`<span class="m" title="Settled on the photo: ${esc(l.why || '')}">📷</span>`);
   if (l.resolution === 'owner') out.push('<span class="m" title="Changed by you">✍</span>');
   if (l.disputed?.length) out.push(`<span class="m words" title="The two models read the ${esc(l.disputed.join(', '))} differently">Aa</span>`);
-  if (nt?.status) out.push(`<span class="pill p-${nt.status}">${STATUS[nt.status]}</span>`);
+  if (nt?.status && feedbackStale(nt, l)) out.push('<span class="pill p-to_check">Recheck saved review</span>');
+  else if (nt?.status) out.push(`<span class="pill p-${nt.status}">${STATUS[nt.status]}</span>`);
   if (nt?.note || nt?.paper) out.push(`<span class="m" title="${esc([nt.paper && 'Paper says: ' + nt.paper, nt.note].filter(Boolean).join(' · '))}">✎</span>`);
   if (S.page.boxed && !l.box) out.push('<span class="m nobox" title="Not found on the photo">⌀</span>');
   return `<span class="mk">${out.join('')}</span>`;
+}
+
+function feedbackStale(note, line) {
+  if (!note?.stored) return note?.line_id != null && String(note.line_id) !== String(line.id);
+  return ['label', 'reading', 'liters', 'rate', 'amount'].some(k =>
+    String(note.stored[k] ?? '') !== String(line[k] ?? ''));
 }
 
 const cell = (l, v) => l ? `<td class="cell ${statusClass(l)}" data-place="${l.place}"><span class="cv">${v}</span>${marks(l)}</td>` : '<td></td>';
@@ -533,31 +571,138 @@ function checksBox(p) {
     passed.map(c => `<div class="item" data-places="${c.places.join(' ')}">✓ ${esc(c.check)}</div>`).join('') + '</details>' : '';
   const none = !failed.length && !passed.length ? '<div class="muted">No sums could be checked on this page.</div>' : '';
   const why = p.explained ? `<div class="explain">${esc(p.explained)}</div>` : '';
-  return `<div class="box"><div class="btitle">Page sums</div>${bad}${good}${none}${why}</div>`;
+  const skipped = p.checks.skipped || [];
+  const untested = skipped.length ? `<details><summary>${skipped.length} skipped · input unavailable</summary>` +
+    skipped.map(check => `<div class="item">${esc(check)}</div>`).join('') + '</details>' : '';
+  return `<div class="box"><div class="btitle">Page sums</div>${bad}${good}${none}${untested}${why}</div>`;
 }
 
-function bankEvidence(date, ranges) {
-  if (!Array.isArray(ranges)) return '<div class="muted">Bank statement coverage unavailable for this snapshot.</div>';
-  return [['hdfc', 'HDFC'], ['coop', 'Co-op']].map(([key, name]) => {
-    const rows = ranges.filter(r => r.source === key);
+function bankEvidence(date, ranges, sources, pages = []) {
+  const latestPage = pages.map(p => p.date).sort().pop();
+  const page = latestPage ? `<div class="item"><b>Hisaab page received</b> · latest ${day(latestPage, true)}</div>` : '';
+  if (!Array.isArray(ranges)) return page + '<div class="muted">Bank statement coverage unavailable for this snapshot.</div>';
+  const coverage = [
+    ['hdfc', 'HDFC', 'Statement', ranges], ['coop', 'Co-op', 'Statement', ranges],
+    ['phonepe', 'PhonePe', 'Report', sources], ['card', 'Card processor', 'Report', sources], ['iras', 'IRAS', 'Capture', sources],
+  ];
+  return page + coverage.filter(([, , , entries]) => Array.isArray(entries)).map(([key, name, input, entries]) => {
+    const rows = entries.filter(r => r.source === key);
     const match = rows.find(r => r.start <= date && date <= r.finish);
     const latest = rows.map(r => r.finish).sort().pop();
-    const status = match ? 'Statement covers this date' : 'No statement covers this date';
+    const status = match ? `${input} covers this date` : `${input} coverage unconfirmed for this date`;
     return `<div class="item"><b>${name}</b> · ${status}${latest ? ' · latest through ' + day(latest, true) : ''}</div>`;
   }).join('');
 }
 
+function bankCreditEvidence(credits) {
+  if (!credits?.length) return '';
+  return '<details><summary>Processor settlements and HDFC credits</summary>' + credits.map(c => {
+    const provider = c.provider === 'phonepe' ? 'PhonePe' : 'Card processor';
+    const row = [c.statement_file?.split(/[/\\]/).pop(), c.statement_row != null ? `row ${c.statement_row}` : '',
+      c.statement_id != null ? `entry ${c.statement_id}` : ''].filter(Boolean).join(' · ');
+    const locator = row ? `<div class="item muted">HDFC statement · ${esc(row)}</div>` : '';
+    if (c.kind === 'bank_only') return `<details><summary>${provider} · HDFC credit ${val(c.amount, '₹')} on ${day(c.bank_date, true)}</summary>` +
+      `<div class="item">${esc(c.ref || 'No transfer reference')} · ${c.processor_covered ?
+        'No exact processor reference found. Review against the processor report.' : 'Processor coverage for the posting date is unconfirmed.'}</div>${locator}</details>`;
+    const actual = c.matches === 1 ? `HDFC credit ${val(c.amount, '₹')} on ${day(c.bank_date, true)}` +
+      (Number(c.amount) === Number(c.expected) ? '' : ` · difference ${diff(Number(c.expected) - Number(c.amount), '₹')}`)
+      : c.matches > 1 ? 'Multiple HDFC credits share this reference' : 'No imported HDFC credit with this reference' +
+        (c.bank_covered === false ? ' · HDFC coverage for the report date is unconfirmed' : '');
+    const report = c.report_date ? ' · processor report date ' + day(c.report_date, true) +
+      (c.report_last_date && c.report_last_date !== c.report_date ? ' to ' + day(c.report_last_date, true) : '') : '';
+    const totals = c.gross == null ? '' : `<div class="item">Batch gross ${val(c.gross, '₹')} · fees and tax ${val(c.fees, '₹')}` +
+      ` · unexplained balance ${val(c.adjustment, '₹')} · expected net ${val(c.expected, '₹')} · ${c.count} transactions</div>`;
+    const share = c.day_total > 1 ? `<div class="item">This day contributed ${val(c.day_gross, '₹')} gross and ${val(c.day_expected, '₹')} net · ${c.day_count} of ${c.count} transactions</div>` : '';
+    return `<details><summary>${provider} · ${esc(c.ref)} · expected ${val(c.expected, '₹')}${report} · ${actual}</summary>${totals}${share}${locator}</details>`;
+  }).join('') + '</details>';
+}
+
+function cardSettlementEvidence(pairs) {
+  if (!pairs?.length) return '';
+  return '<details><summary>Card settlements across two days</summary>' + pairs.map(pair => {
+    const rows = pair.rows.map(r => `<div class="item">Page ${day(r.page_date)} ${val(r.page, '₹')} · Pine Labs gross on ${day(r.settlement_date)} ${val(r.gross, '₹')}</div>`).join('');
+    return rows + `<div class="item"><b>Two-day difference (page minus settlement)</b> · ${val(pair.difference, '₹')}</div>`;
+  }).join('') + '</details>';
+}
+
+function sourceReading(s) {
+  const amount = s.other == null ? '' : `source ${val(s.other, s.unit)}`;
+  if (s.status === 'uncovered') return amount ? `${amount} · comparison unavailable` : 'comparison unavailable';
+  return amount || 'source amount unavailable';
+}
+
+const timestamp = value => value ? new Date(/(?:Z|[+-]\d\d(?::?\d\d)?)$/i.test(value) ? value : value + '+05:30')
+  .toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : 'Time unavailable';
+
+function cashFuelEvidence(evidence) {
+  if (!evidence) return '';
+  const { cash, stock, shipments } = evidence;
+  const money = (label, amount) => amount == null ? '' : `<div class="item">${label} · ${val(amount, '₹')}</div>`;
+  const counts = cash.counts.map(c => `<div class="item">${val(c.amount, '₹')} counted · ${timestamp(c.counted_at)} IST · ` +
+    `${c.basis === 'manager_shift' ? 'manager shift' : 'calendar day'} · revision ${c.revision}` +
+    (c.difference != null ? ` · count minus written cash in hand ${diff(c.difference, '₹')}`
+      : c.aligned ? ' · written cash in hand unavailable' : ' · count time or basis differs from this page’s close') + '</div>').join('');
+  const cashBox = '<details><summary>Cash at close</summary>' + money('Calculated from written cash movements', cash.expected_close) +
+    money('Written closing total', cash.written_close) + money('Written cash in hand', cash.written_in_hand) +
+    money('हिसाब फर्क as written', cash.fark) + money('Cash picked up', cash.cash_pickup) +
+    (counts || '<div class="item muted">No independent count recorded for this date.</div>') + '</details>';
+  const stockRows = stock.map(r => {
+    const written = r.written_litres == null ? '' : ` · written ${val(r.written_litres, 'L')}${r.written_label ? ' (' + esc(r.written_label) + ')' : ''}`;
+    const quality = { 'at-close': 'at close', nearby: 'nearby reading', 'zero-reading': 'zero gauge reading',
+      'invalid-reading': 'invalid gauge reading', missing: 'no timestamped reading' }[r.quality] || 'reading';
+    const reading = r.litres == null ? quality : `${val(r.litres, 'L')} · ${timestamp(r.observed_at)} IST · ${quality}`;
+    const nearby = r.nearby_litres == null ? '' : ` · nearby usable reading ${val(r.nearby_litres, 'L')} at ${timestamp(r.nearby_observed_at)} IST`;
+    return `<div class="item"><b>Tank ${esc(r.tank)} · ${esc(r.product)}</b> · ${reading}${written}${nearby}</div>`;
+  }).join('');
+  const delivery = shipments.map(s => {
+    const receiptRows = s.receipts.map(r => {
+      const time = [r.started_at, r.ended_at].filter(Boolean).map(timestamp).join(' to ');
+      const raw = r.raw_measured_litres != null && Number(r.raw_measured_litres) !== Number(r.measured_litres)
+        ? ` · raw gauge ${val(r.raw_measured_litres, 'L')}` : '';
+      return `<div class="item">Tank ${esc(r.tank_no)} · ${esc(r.product)} · invoiced ${val(r.invoice_litres, 'L')}` +
+        ` · received ${val(r.measured_litres, 'L')}${raw}${r.source ? ' · ' + esc(r.source) : ''}` +
+        `${time ? ' · ' + time + ' IST' : ''}${r.fcc_txn_id ? ' · FCC ' + esc(r.fcc_txn_id) : ''}</div>`;
+    }).join('');
+    const reference = [s.invoice_no && `Invoice ${esc(s.invoice_no)}`, s.sap_entry_no && `SAP ${esc(s.sap_entry_no)}`,
+      s.truck_no && esc(s.truck_no)].filter(Boolean).join(' · ') || 'Delivery without invoice reference';
+    return `<details><summary>${reference}</summary>` +
+      (s.invoice_date ? `<div class="item">${day(s.invoice_date)} · billed MS ${val(s.petrol_litres, 'L')} · HSD ${val(s.diesel_litres, 'L')}</div>` : '') +
+      (receiptRows || '<div class="item muted">No physical receipt linked to the invoice.</div>') + '</details>';
+  }).join('');
+  return cashBox + '<details><summary>Fuel stock and tanker deliveries</summary>' + stockRows + delivery + '</details>';
+}
+
+function billEvidence(bills) {
+  if (!bills?.length) return '';
+  return '<details><summary>Customer bill rows</summary>' + bills.map(b => {
+    const file = b.file?.split(/[/\\]/).pop();
+    const location = [file, `row ${b.row_no}`].filter(Boolean).join(' · ');
+    const match = /^(\d{4}-\d\d-\d\d) udhar (\d+)$/.exec(b.page_match || '');
+    const target = match && S.index.some(p => p.date === match[1]);
+    const reference = target ? ` · <button type="button" data-bill-date="${match[1]}" data-bill-line="${match[2]}">Open linked Hisaab line</button>` :
+      b.page_match ? ' · saved Hisaab link ' + esc(b.page_match) : ' · matching page row unconfirmed';
+    return `<div class="item"><b>${esc(b.customer || 'Customer')}</b> · ${esc(location)} · ${val(b.amount, '₹')}` +
+      `${b.vehicle ? ' · ' + esc(b.vehicle) : ''}${b.liters != null ? ' · ' + val(b.liters, 'L') : ''}` +
+      `${b.disputed?.length ? ' · OCR dispute (' + esc(b.disputed.join(', ')) + ')' : ''}` +
+      `${reference}</div>`;
+  }).join('') + '</details>';
+}
+
 function sourcesBox(p) {
   const iras = p.iras || [];  // pages published before 2 Nov have none
-  const banks = bankEvidence(p.date, S.bankCoverage);
+  const evidence = bankEvidence(p.date, S.bankCoverage, S.sourceCoverage, S.index) +
+    bankCreditEvidence(p.bank_credits) + cardSettlementEvidence(p.card_settlement_pairs) +
+    cashFuelEvidence(p.cash_fuel) + billEvidence(p.bills);
   const ud = p.sources.filter(s => s.kind === 'udhar'), found = ud.filter(s => s.status === 'verified' || s.status === 'shifted');
   const missing = ud.filter(s => s.status === 'differs'), apart = ud.filter(s => s.status === 'shifted').length;
-  const udSt = missing.length ? 'differs' : found.length === ud.length ? 'verified' : 'uncovered';
+  const candidates = ud.filter(s => s.status === 'close').length, uncovered = ud.filter(s => s.status === 'uncovered').length;
+  const udSt = missing.length ? 'differs' : candidates ? 'close' : uncovered ? 'uncovered' : 'verified';
   const udRow = !ud.length ? '' : `<div class="item st-${udSt}" data-places="${ud.map(s => s.places[0]).join(' ')}">` +
     `<span class="ic">${ST[udSt][0]}</span> <b>Udhar against IRAS's sales</b> ${found.length} of ${ud.length} found` +
     (apart ? `<span class="muted"> · ${apart} on the day either side</span>` : '') +
     (missing.length ? ` · <b>not found: ${missing.map(s => val(s.page, '₹')).join(', ')}</b>` : '') +
-    (ud.length - found.length - missing.length ? `<span class="muted"> · ${ud.length - found.length - missing.length} on a day IRAS missed</span>` : '') +
+    (candidates ? `<span class="muted"> · ${candidates} with possible matches to review</span>` : '') +
+    (uncovered ? `<span class="muted"> · ${uncovered} with incomplete IRAS coverage</span>` : '') +
     '<span class="muted"> · click a line for its sale</span></div>';
   const kh = p.sources.filter(s => s.kind === 'khata'), khFound = kh.filter(s => s.status === 'verified' || s.status === 'shifted');
   const khOff = kh.filter(s => s.status === 'differs'), khSt = khOff.length ? 'differs' : khFound.length === kh.length ? 'verified' : 'uncovered';
@@ -565,16 +710,16 @@ function sourcesBox(p) {
     `<span class="ic">${ST[khSt][0]}</span> <b>Udhar and repayments against the credit khata</b> ${khFound.length} of ${kh.length} found` +
     (kh.some(s => s.status === 'shifted') ? `<span class="muted"> · ${kh.filter(s => s.status === 'shifted').length} on another day</span>` : '') +
     (khOff.length ? ` · <b>differs: ${khOff.map(s => val(s.page, '₹')).join(', ')}</b>` : '') + '<span class="muted"> · click a line for its khata row</span></div>';
-  const rows = p.sources.filter(s => s.status !== 'uncovered' && s.kind !== 'udhar' && s.kind !== 'khata').map(s =>
+  const rows = p.sources.filter(s => (s.status !== 'uncovered' || s.other != null) && s.kind !== 'udhar' && s.kind !== 'khata').map(s =>
     `<div class="item st-${s.status}" data-places="${s.places.join(' ')}" title="${ST[s.status][1]}"><span class="ic">${ST[s.status][0]}</span> ` +
-    `<b>${esc(s.name)}</b> <span class="muted">page ${val(s.page, s.unit)} ·</span> source ${val(s.other, s.unit)}` +
+    `<b>${esc(s.name)}</b> <span class="muted">page ${val(s.page, s.unit)} ·</span> ${sourceReading(s)}` +
     `${s.status !== 'verified' && s.diff ? ` · <b>${diff(s.diff, s.unit)}</b>` : ''}<span class="muted">${shiftNote(s)}` +
     `${s.detail ? ` · ${esc(s.detail)}` : ''}</span></div>`).join('');
-  const none = p.sources.filter(s => s.status === 'uncovered' && s.kind !== 'udhar').map(s => s.name);
-  const gap = none.length ? `<div class="item st-uncovered"><span class="ic">○</span> <span class="muted">No data for this day: ${esc(none.join(', '))}</span></div>` : '';
+  const none = p.sources.filter(s => s.status === 'uncovered' && s.other == null && s.kind !== 'udhar').map(s => s.name);
+  const gap = none.length ? `<div class="item st-uncovered"><span class="ic">○</span> <span class="muted">Comparison unavailable for ${esc(none.join(', '))}</span></div>` : '';
   const own = iras.length ? '<div class="btitle sub">IRAS’s own data</div>' + iras.map(x =>
     `<div class="item st-${x.status}"><span class="ic">${ST[x.status][0]}</span> ${esc(x.text)}</div>`).join('') : '';
-  return `<div class="box"><div class="btitle">Other sources</div>${banks}${rows}${udRow}${khRow}${gap}${own}${p.others.map(o => `<div class="other">${esc(o)}</div>`).join('')}</div>`;
+  return `<div class="box"><div class="btitle">Other sources</div>${evidence}${rows}${udRow}${khRow}${gap}${own}${p.others.map(o => `<div class="other">${esc(o)}</div>`).join('')}</div>`;
 }
 
 function pageNoteBox(p) {
@@ -590,6 +735,27 @@ function renderSide() {
     ` · ${L.length} lines · ${p.boxed ? boxed + ' boxed on the photo' : 'boxes not located yet'}${photo ? ` · ${photo} settled on the photo` : ''}</div>`;
   if (p.in_ledgers === false) h += '<div class="newpage">🆕 New page: stored as read, not in the ledgers yet.' +
     (HOSTED ? '</div>' : ' Check it, then <button id="toLedgers">Add to ledgers</button></div>');
+  const entry = S.index.find(row => row.date === p.date) || {};
+  const review = [
+    entry.failed && `${entry.failed} failed page sums · check the marked figures`,
+    entry.disputed && `${entry.disputed} OCR disputes · compare with the page photo`,
+    entry.differs && `${entry.differs} source differences · open the source rows`,
+    entry.pending && `${entry.pending} comparisons need review or more evidence · see Other sources`,
+    entry.iras_flags && `${entry.iras_flags} IRAS checks need review`,
+    entry.unreviewed && 'Page reading awaits review',
+    L.some(l => feedbackStale(p.notes.lines?.[l.place], l)) && 'Saved line review needs rechecking after a change',
+  ].filter(Boolean);
+  if (review.length) h += '<div class="box"><div class="btitle">Needs review</div>' +
+    review.map(text => `<div class="item">${esc(text)}</div>`).join('') + '</div>';
+  const provenance = p.provenance || {};
+  const references = [
+    provenance.date_written && `Date on paper ${provenance.date_written}`,
+    provenance.read_models?.length && `Read by ${provenance.read_models.join(', ')}`,
+    provenance.read_at && `Read ${timestamp(provenance.read_at)} IST`,
+    provenance.checked_at && `Checked ${timestamp(provenance.checked_at)} IST`,
+  ].filter(Boolean);
+  if (references.length) h += '<details class="box"><summary>Page source</summary>' +
+    references.map(text => `<div class="item">${esc(text)}</div>`).join('') + '</details>';
   h += checksBox(p) + sourcesBox(p) + pageNoteBox(p);
   for (const [sec, title] of SECTIONS) {
     const ls = L.filter(l => l.section === sec && l.item !== 'header');
@@ -618,7 +784,7 @@ function renderDetail() {
   for (const i of l.sources) {
     const s = S.page.sources[i];
     facts.push(`<div class="st-${s.status}"><span class="ic">${ST[s.status][0]}</span> ${esc(s.name)}: page ${val(s.page, s.unit)} · ` +
-      (s.status === 'uncovered' ? 'no data for this day' : `source ${val(s.other, s.unit)}${s.diff ? ' · ' + diff(s.diff, s.unit) : ''}`) +
+      sourceReading(s) + (s.diff ? ' · ' + diff(s.diff, s.unit) : '') +
       shiftNote(s) + (s.detail ? ` <span class="muted">(${esc(s.detail)})</span>` : '') + '</div>' +
       (s.crop && !HOSTED ? `<img class="kcrop" loading="lazy" src="${s.crop}" alt="the khata row">` : ''));
   }
@@ -792,9 +958,9 @@ async function showMonths() {
   const cells = m => `<td>${m.pages}</td><td class="${m.flagged ? 'bad' : 'okc'}">` +
     (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first flagged page">${m.flagged} ❌</a>` : m.flagged ? `${m.flagged} ❌` : '0') +
     `</td><td class="${m.failed ? 'bad' : 'okc'}">${m.failed}</td><td>${review(m.review)}</td>` +
-    sumCell(m.sums.phonepe, m.pages, '₹', 100, true) + sumCell(m.sums.card, m.pages, '₹', 100) + sumCell(m.sums.deposits, m.pages, '₹', 100, true) + vinay(m.vinay, m.pages) +
+    sumCell(m.sums.phonepe, m.pages, '₹', 100, true) + sumCell(m.sums.card, m.pages, '₹', 100, true) + sumCell(m.sums.deposits, m.pages, '₹', 100, true) + vinay(m.vinay, m.pages) +
     `<td class="${m.unmatched ? 'warn' : 'muted'}" title="Udhar parties' bank and co-op receipts written on no page">${m.unmatched ? inr(m.unmatched) : '–'}</td>` +
-    sumCell(m.sums.sales, m.pages, '₹') + sumCell(m.sums.hsd_litres, m.pages, 'L') + sumCell(m.sums.ms_litres, m.pages, 'L') +
+    sumCell(m.sums.sales, m.pages, '₹', null, true) + sumCell(m.sums.hsd_litres, m.pages, 'L', null, true) + sumCell(m.sums.ms_litres, m.pages, 'L', null, true) +
     `<td class="${m.testing_off ? 'warn' : 'okc'}">${m.testing_off}</td>` + (!m.iras ? '<td class="muted">–</td>' :
     `<td class="${m.iras.days ? 'warn' : 'okc'}" title="${m.iras.estimated ? inr(m.iras.estimated) + ' of sales estimated from the meters' : 'Nothing estimated'}">${m.iras.days}</td>`) +
     (!m.udhar ? '<td class="muted">–</td>' : `<td class="${m.udhar.off ? 'warn' : 'okc'}" title="${m.udhar.lines - m.udhar.off} of ${m.udhar.lines} udhar entries found among IRAS's sales">${m.udhar.off}</td>`) +
@@ -810,8 +976,8 @@ async function showMonths() {
     catTable(rows, 'kharcha', 'Kharcha by category') +
     catTable(rows, 'money_in', 'Money in by category (repayments and other money in, from the cash flow)') +
     '<p class="mfoot muted">Each figure is the page minus the other side, added up over the days both sides cover; orange means off by more ' +
-    'than ₹100, or a day off. Card money moves between neighbouring days, so only its month total counts. Sales and litres agree only by month: ' +
-    'the page runs 9 am to 9 am and IRAS by the calendar day, and sales are compared only on days IRAS captured in full. IRAS days flagged ' +
+    'than ₹100, or a day off. Daily differences can offset in the month total. The page’s sales window runs 9 am to 9 am, while the IRAS ' +
+    'sales total shown here uses the calendar day. Sales are compared only where IRAS meets the coverage threshold. IRAS days flagged ' +
     'counts the pages whose IRAS data has a gap (hover for the sales estimated from the meters), falls short of the FCC’s own count, or ' +
     'carries a dispenser warning. Udhar not found counts the udhar entries with no dispenser sale (or run of sales on one ' +
     'nozzle) of their amount or litres on their day or the day either side. Click a month to open ' +
@@ -1071,6 +1237,17 @@ document.addEventListener('keydown', e => {
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 $('#pick').onchange = e => openPage(e.target.value);
+$('#content').addEventListener('click', async e => {
+  const button = e.target.closest('[data-bill-date]');
+  if (!button) return;
+  const d = button.dataset.billDate, line = Number(button.dataset.billLine);
+  if (d !== S.date) await openPage(d);
+  if (d !== S.date) return;
+  const row = S.page.lines.find(l => l.section === 'udhar' && l.item === 'entry' && l.line_no === line);
+  if (row) select(row.place, 'side');
+  else $('#pageMessage').textContent = 'The saved bill link points to a Hisaab row that is no longer on this page.';
+});
+$('#goDate').onchange = e => { if (e.target.value) openPage(e.target.value); };
 $('#only').onchange = fillPicker;
 $('#early').onchange = () => { fillPicker(); if (!$('#months').hidden) showMonths(); };
 $('#zoomIn').onclick = () => setZoom(S.zoom * 1.25);
@@ -1085,10 +1262,12 @@ $('#fitPage').onclick = fitPage;
   }
   await loadIndex();
   const asked = location.hash.slice(1), want = /^(\d{4}-\d\d-\d\d|months)$/.test(asked) ? asked : HOSTED ? remembered() : '';
-  // a day without a page yet (a dashboard link to today) opens the last page before it
-  const start = S.index.find(p => p.date === want) || S.index.findLast(p => p.date >= FY_START && p.date <= want) ||
-    S.index.find(p => p.date >= FY_START) || S.index[0];
-  if (start) await openPage(start.date);
+  const requested = want && want !== 'months' ? want : '';
+  const exact = S.index.find(p => p.date === requested);
+  const start = exact || (requested && S.index.findLast(p => p.date >= FY_START && p.date <= requested)) || S.index.at(-1);
+  if (start) await openPage(start.date, requested && !exact ?
+    `No published page for ${day(requested, true)}. Showing ${day(start.date, true)}.` : '');
+  else $('#pageMessage').textContent = 'No Hisaab pages have been published.';
   if (want === 'months') await showMonths();
 })().catch(e => document.body.insertAdjacentHTML('afterbegin', `<div class="err">${esc(e.message)}</div>`));
 </script>
