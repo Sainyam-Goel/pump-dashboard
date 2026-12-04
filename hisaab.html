@@ -607,7 +607,8 @@ function bankCreditEvidence(credits) {
     const actual = c.matches === 1 ? `HDFC credit ${val(c.amount, '₹')} on ${day(c.bank_date, true)}` +
       (Number(c.amount) === Number(c.expected) ? '' : ` · difference ${diff(Number(c.expected) - Number(c.amount), '₹')}`)
       : c.matches > 1 ? 'Multiple HDFC credits share this reference' : 'No imported HDFC credit with this reference' +
-        (c.bank_covered === false ? ' · HDFC coverage for the report date is unconfirmed' : '');
+        (c.bank_covered === false ? ' · not expected yet: the HDFC statements loaded so far stop on or before its ' +
+          'report date, and payouts often land a day or more later' : '');
     const report = c.report_date ? ' · processor report date ' + day(c.report_date, true) +
       (c.report_last_date && c.report_last_date !== c.report_date ? ' to ' + day(c.report_last_date, true) : '') : '';
     const totals = c.gross == null ? '' : `<div class="item">Batch gross ${val(c.gross, '₹')} · fees and tax ${val(c.fees, '₹')}` +
