@@ -307,9 +307,18 @@ async function query(table, params = '') {
 }
 
 async function rpc(name, body = {}) {
-  const res = await fetch(`${SUPABASE_URL}/rpc/${name}`, {
+  const request = () => fetch(`${SUPABASE_URL}/rpc/${name}`, {
     method: 'POST', headers: { ...HEADERS, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   });
+  let res = await request();
+  // Retry only a cancelled read-only report. Never repeat a write or hide a second failure.
+  if (name === 'finance_report' && res.status === 500) {
+    const error = await res.json().catch(() => null);
+    if (error?.code === '57014') {
+      await new Promise(resolve => setTimeout(resolve, 750));
+      res = await request();
+    }
+  }
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
   return res.json();
 }
