@@ -181,6 +181,110 @@ td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
   <section id="khata" hidden></section>
 </main>
 <script>
+// Pure calculations for the local viewer and its published copy. Python owns the source evidence and deductions.
+const HisaabModel = (() => {
+  function categoryOf(choices, g, d, place, label, rule) {
+    const own = choices.lines[`${d}/${place}`], byLabel = choices.labels[`${g}:${label}`];
+    return own ? [own.category, 'line'] : byLabel ? [byLabel, 'label'] : [rule, 'rule'];
+  }
+
+  function withFeedback(p, feedback, choices, names) {
+    const lines = p.lines.map(l => {
+      if (!l.category_group) return l;
+      const [category, category_by] = categoryOf(choices, l.category_group, p.date, l.place, l.label_written, l.category_rule);
+      return { ...l, category, category_by };
+    });
+    const categories = Object.fromEntries(Object.entries(p.categories).map(([g, list]) => {
+      const added = [...list];
+      for (const n of names[g] || []) if (!added.includes(n)) added.splice(added.length - 1, 0, n);
+      return [g, added];
+    }));
+    return { ...p, notes: feedback[p.date] || { lines: {} }, lines, categories };
+  }
+
+  function monthsWithFeedback(rows, catLines, feedback, index, choices) {
+    const months = rows.map(m => ({ ...m, review: { ok: 0, differs: 0, to_check: 0 },
+      kharcha: Object.create(null), money_in: Object.create(null) }));
+    const by = Object.fromEntries(months.map(m => [m.month, m]));
+    for (const c of catLines) {
+      const m = by[c.date.slice(0, 7)], cat = categoryOf(choices, c.group, c.date, c.place, c.label, c.rule)[0];
+      if (m) m[c.group][cat] = Math.round(((m[c.group][cat] || 0) + c.amount) * 100) / 100;
+    }
+    for (const [d, n] of Object.entries(feedback)) {
+      const m = by[d.slice(0, 7)];
+      if (m && index.some(p => p.date === d)) for (const r of Object.values(n.lines)) if (r.status in m.review) m.review[r.status]++;
+    }
+    return months;
+  }
+
+  function monthlyTotals(rows) {
+    const keys = ['phonepe', 'card', 'deposits', 'sales', 'hsd_litres', 'ms_litres'];
+    const total = { pages: 0, flagged: 0, failed: 0, testing_off: 0, unmatched: 0, first_flagged: null,
+      review: { ok: 0, differs: 0, to_check: 0 }, vinay: { page: 0, hdfc: 0, days: 0 }, iras: { days: 0, estimated: 0 },
+      udhar: { lines: 0, off: 0 }, khata: { lines: 0, off: 0 },
+      sums: Object.fromEntries(keys.map(k => [k, { page: 0, diff: 0, days: 0, off: 0 }])) };
+    for (const m of rows) {
+      for (const k of ['pages', 'flagged', 'failed', 'testing_off', 'unmatched']) total[k] += m[k];
+      for (const k in total.review) total.review[k] += m.review[k];
+      for (const k in total.vinay) total.vinay[k] += m.vinay[k];
+      for (const k in total.iras) total.iras[k] += m.iras?.[k] || 0;
+      for (const k in total.udhar) total.udhar[k] += m.udhar?.[k] || 0;
+      for (const k in total.khata) total.khata[k] += m.khata?.[k] || 0;
+      for (const k of keys) for (const f in total.sums[k]) total.sums[k][f] += m.sums[k][f];
+    }
+    return total;
+  }
+
+  function categoryTotals(rows, key) {
+    const sum = o => Object.values(o).reduce((a, b) => a + b, 0), cats = Object.create(null);
+    for (const m of rows) for (const [c, v] of Object.entries(m[key])) (cats[c] ||= Object.create(null))[m.month] = v;
+    const order = Object.keys(cats).sort((a, b) => sum(cats[b]) - sum(cats[a]));
+    const totals = Object.fromEntries(order.map(c => [c, sum(cats[c])]));
+    return { cats, order, totals, monthly: rows.map(m => sum(m[key])), total: order.reduce((a, c) => a + totals[c], 0) };
+  }
+
+  function reconciliation(sources, kind) {
+    const entries = sources.filter(s => s.kind === kind);
+    const found = entries.filter(s => s.status === 'verified' || s.status === 'shifted');
+    const missing = entries.filter(s => s.status === 'differs');
+    const shifted = entries.filter(s => s.status === 'shifted').length;
+    const candidates = entries.filter(s => s.status === 'close').length;
+    const uncovered = entries.filter(s => s.status === 'uncovered').length;
+    const status = kind === 'udhar'
+      ? missing.length ? 'differs' : candidates ? 'close' : uncovered ? 'uncovered' : 'verified'
+      : missing.length ? 'differs' : found.length === entries.length ? 'verified' : 'uncovered';
+    return { entries, found, missing, shifted, candidates, uncovered, status };
+  }
+
+  function comparisonClass(s, pages, tol) {
+    return !s.days || tol == null ? '' : Math.abs(s.diff) > tol ? 'warn' : s.days === pages ? 'okc' : '';
+  }
+
+  function paymentDifference(payment) {
+    return payment.matches === 1 ? Number(payment.expected) - Number(payment.amount) : null;
+  }
+
+  function vinayComparison(v, pages) {
+    return { difference: Math.round((v.page - v.hdfc) * 100) / 100,
+      className: !v.days ? '' : Math.abs(v.page - v.hdfc) > 100 ? 'warn' : v.days === pages ? 'okc' : '' };
+  }
+
+  function staffPayments(person, month) {
+    const events = person.events.filter(e => e.date.slice(0, 7) === month);
+    // The server has already classified each salary and calculated pay after advances; keep those answers.
+    const status = ['not_cut', 'changed', 'part', 'cut', 'ok'].find(s => events.some(e => e.status === s));
+    return { events, status, open: person.open.reduce((s, [, a]) => s + a, 0) };
+  }
+
+  function unnamedPayments(unnamed, month) {
+    const payments = unnamed.filter(u => u.date.slice(0, 7) === month);
+    return { payments, total: payments.reduce((s, u) => s + u.amount, 0) };
+  }
+
+  return Object.freeze({ categoryOf, withFeedback, monthsWithFeedback, monthlyTotals, categoryTotals,
+    reconciliation, comparisonClass, paymentDifference, vinayComparison, staffPayments, unnamedPayments });
+})();
+
 const NS = 'http://www.w3.org/2000/svg';
 const FY_START = '2026-04-01';  // the fiscal year; earlier pages are listed only with "Show Feb–Mar"
 const S = { index: [], date: null, page: null, by: {}, order: [], sel: null, zoom: 1,
@@ -294,32 +398,12 @@ async function loadFeedback() {
   for (const r of names.sort((a, b) => a.created_at.localeCompare(b.created_at))) S.names[r.grp].push(r.name);
 }
 
-function categoryOf(g, d, place, label, rule) {  // the viewer's order: this line's choice, every line written so, the rules
-  const own = S.choices.lines[`${d}/${place}`], byLabel = S.choices.labels[`${g}:${label}`];
-  return own ? [own.category, 'line'] : byLabel ? [byLabel, 'label'] : [rule, 'rule'];
-}
-
 function withFeedback(p) {
-  p.notes = S.fb[p.date] || { lines: {} };
-  for (const l of p.lines) if (l.category_group)
-    [l.category, l.category_by] = categoryOf(l.category_group, p.date, l.place, l.label_written, l.category_rule);
-  for (const [g, list] of Object.entries(p.categories))  // the owner's categories go before the fallback, which stays last
-    for (const n of S.names[g] || []) if (!list.includes(n)) list.splice(list.length - 1, 0, n);
-  return p;
+  return Object.assign(p, HisaabModel.withFeedback(p, S.fb, S.choices, S.names));
 }
 
-function monthsWithFeedback(rows) {  // the month tables that depend on feedback, added up as the Mac viewer does
-  const by = Object.fromEntries(rows.map(m => [m.month,
-    Object.assign(m, { review: { ok: 0, differs: 0, to_check: 0 }, kharcha: Object.create(null), money_in: Object.create(null) })]));
-  for (const c of S.catLines) {
-    const m = by[c.date.slice(0, 7)], cat = categoryOf(c.group, c.date, c.place, c.label, c.rule)[0];
-    if (m) m[c.group][cat] = Math.round(((m[c.group][cat] || 0) + c.amount) * 100) / 100;
-  }
-  for (const [d, n] of Object.entries(S.fb)) {
-    const m = by[d.slice(0, 7)];
-    if (m && S.index.some(p => p.date === d)) for (const r of Object.values(n.lines)) if (r.status in m.review) m.review[r.status]++;
-  }
-  return rows;
+function monthsWithFeedback(rows) {  // the downloaded answer is updated for the existing caller
+  return Object.assign(rows, HisaabModel.monthsWithFeedback(rows, S.catLines, S.fb, S.index, S.choices));
 }
 
 async function saveFeedback(body) {  // hosted: the line's or the page's row; empty fields remove it
@@ -605,7 +689,7 @@ function bankCreditEvidence(credits) {
       `<div class="item">${esc(c.ref || 'No transfer reference')} · ${c.processor_covered ?
         'No exact processor reference found. Review against the processor report.' : 'Processor coverage for the posting date is unconfirmed.'}</div>${locator}</details>`;
     const actual = c.matches === 1 ? `HDFC credit ${val(c.amount, '₹')} on ${day(c.bank_date, true)}` +
-      (Number(c.amount) === Number(c.expected) ? '' : ` · difference ${diff(Number(c.expected) - Number(c.amount), '₹')}`)
+      (HisaabModel.paymentDifference(c) === 0 ? '' : ` · difference ${diff(HisaabModel.paymentDifference(c), '₹')}`)
       : c.matches > 1 ? 'Multiple HDFC credits share this reference' : 'No imported HDFC credit with this reference' +
         (c.bank_covered === false ? ' · not expected yet: the HDFC statements loaded so far stop on or before its ' +
           'report date, and payouts often land a day or more later' : '');
@@ -694,10 +778,7 @@ function sourcesBox(p) {
   const evidence = bankEvidence(p.date, S.bankCoverage, S.sourceCoverage, S.index) +
     bankCreditEvidence(p.bank_credits) + cardSettlementEvidence(p.card_settlement_pairs) +
     cashFuelEvidence(p.cash_fuel) + billEvidence(p.bills);
-  const ud = p.sources.filter(s => s.kind === 'udhar'), found = ud.filter(s => s.status === 'verified' || s.status === 'shifted');
-  const missing = ud.filter(s => s.status === 'differs'), apart = ud.filter(s => s.status === 'shifted').length;
-  const candidates = ud.filter(s => s.status === 'close').length, uncovered = ud.filter(s => s.status === 'uncovered').length;
-  const udSt = missing.length ? 'differs' : candidates ? 'close' : uncovered ? 'uncovered' : 'verified';
+  const { entries: ud, found, missing, shifted: apart, candidates, uncovered, status: udSt } = HisaabModel.reconciliation(p.sources, 'udhar');
   const udRow = !ud.length ? '' : `<div class="item st-${udSt}" data-places="${ud.map(s => s.places[0]).join(' ')}">` +
     `<span class="ic">${ST[udSt][0]}</span> <b>Udhar against IRAS's sales</b> ${found.length} of ${ud.length} found` +
     (apart ? `<span class="muted"> · ${apart} on the day either side</span>` : '') +
@@ -705,11 +786,10 @@ function sourcesBox(p) {
     (candidates ? `<span class="muted"> · ${candidates} with possible matches to review</span>` : '') +
     (uncovered ? `<span class="muted"> · ${uncovered} with incomplete IRAS coverage</span>` : '') +
     '<span class="muted"> · click a line for its sale</span></div>';
-  const kh = p.sources.filter(s => s.kind === 'khata'), khFound = kh.filter(s => s.status === 'verified' || s.status === 'shifted');
-  const khOff = kh.filter(s => s.status === 'differs'), khSt = khOff.length ? 'differs' : khFound.length === kh.length ? 'verified' : 'uncovered';
+  const { entries: kh, found: khFound, missing: khOff, shifted: khShifted, status: khSt } = HisaabModel.reconciliation(p.sources, 'khata');
   const khRow = !kh.length ? '' : `<div class="item st-${khSt}" data-places="${kh.map(s => s.places[0]).join(' ')}">` +
     `<span class="ic">${ST[khSt][0]}</span> <b>Udhar and repayments against the credit khata</b> ${khFound.length} of ${kh.length} found` +
-    (kh.some(s => s.status === 'shifted') ? `<span class="muted"> · ${kh.filter(s => s.status === 'shifted').length} on another day</span>` : '') +
+    (khShifted ? `<span class="muted"> · ${khShifted} on another day</span>` : '') +
     (khOff.length ? ` · <b>differs: ${khOff.map(s => val(s.page, '₹')).join(', ')}</b>` : '') + '<span class="muted"> · click a line for its khata row</span></div>';
   const rows = p.sources.filter(s => (s.status !== 'uncovered' || s.other != null) && s.kind !== 'udhar' && s.kind !== 'khata').map(s =>
     `<div class="item st-${s.status}" data-places="${s.places.join(' ')}" title="${ST[s.status][1]}"><span class="ic">${ST[s.status][0]}</span> ` +
@@ -721,6 +801,23 @@ function sourcesBox(p) {
   const own = iras.length ? '<div class="btitle sub">IRAS’s own data</div>' + iras.map(x =>
     `<div class="item st-${x.status}"><span class="ic">${ST[x.status][0]}</span> ${esc(x.text)}</div>`).join('') : '';
   return `<div class="box"><div class="btitle">Other sources</div>${evidence}${rows}${udRow}${khRow}${gap}${own}${p.others.map(o => `<div class="other">${esc(o)}</div>`).join('')}</div>`;
+}
+
+async function showReviewHistory(date, box) {
+  const body = box.querySelector('div');
+  body.textContent = 'Loading history…';
+  const {data, error} = await DB.from('hisaab_review_history').select('action,place,saved_at,actor,evidence')
+    .eq('page_date', date).order('id', {ascending:false}).limit(101);
+  if (error) { body.textContent = 'History unavailable. Current notes are still shown.'; return; }
+  if (!data.length) { body.textContent = 'No saved decisions for this date.'; return; }
+  body.innerHTML = (data.length>100 ? 'Latest 100 changes' : '') + data.slice(0,100).map(row=>{
+    const e = row.evidence;
+    const when = new Date(row.saved_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+    const action = {baseline:'Previously saved',INSERT:'Added',UPDATE:'Edited',DELETE:'Cleared'}[row.action];
+    const details = [e.status,e.paper,e.note].filter(Boolean).join(' · ');
+    return `<div class="item"><b>${esc(row.place || 'Page')} · ${action}</b> · ${esc(when)} IST · ${esc(row.actor)}
+      <br>${esc(details)}${e.stored ? '<details><summary>Evidence when saved</summary>'+esc(JSON.stringify(e.stored))+'</details>' : ''}</div>`;
+  }).join('');
 }
 
 function pageNoteBox(p) {
@@ -758,6 +855,7 @@ function renderSide() {
   if (references.length) h += '<details class="box"><summary>Page source</summary>' +
     references.map(text => `<div class="item">${esc(text)}</div>`).join('') + '</details>';
   h += checksBox(p) + sourcesBox(p) + pageNoteBox(p);
+  if (HOSTED) h += '<details class="box" id="reviewHistory"><summary>Review history</summary><div></div></details>';
   for (const [sec, title] of SECTIONS) {
     const ls = L.filter(l => l.section === sec && l.item !== 'header');
     if (!ls.length) continue;
@@ -766,6 +864,12 @@ function renderSide() {
   }
   $('#content').innerHTML = h;
   S.order = $$('#content [data-place]').map(e => e.dataset.place);
+  const historyBox = $('#reviewHistory');
+  if (historyBox) historyBox.ontoggle = () => {
+    if (historyBox.open) showReviewHistory(p.date, historyBox).catch(() => {
+      historyBox.querySelector('div').textContent = 'History unavailable.';
+    });
+  };
   if ($('#savePageNote')) $('#savePageNote').onclick = savePageNote;
   if ($('#toLedgers')) $('#toLedgers').onclick = () => addToLedgers(p.date);
   if (S.sel) $$(`[data-place="${CSS.escape(S.sel)}"]`).forEach(e => e.classList.add('sel'));
@@ -931,7 +1035,7 @@ const monthName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', 
 
 function sumCell(s, pages, u, tol, offDays) {
   if (!s.days) return `<td class="muted">0 of ${pages} compared</td>`;
-  const cls = tol == null ? '' : Math.abs(s.diff) > tol ? 'warn' : s.days === pages ? 'okc' : '';
+  const cls = HisaabModel.comparisonClass(s, pages, tol);
   const off = offDays && s.off ? `<div class="sub">${s.off} day${s.off > 1 ? 's' : ''} off</div>` : '';
   return `<td class="${cls}" title="${s.days} days compared · page total ${val(s.page, u)}">${diff(s.diff, u)}${off}${s.days < pages ? `<div class="sub">${s.days} of ${pages} compared</div>` : ''}</td>`;
 }
@@ -939,23 +1043,10 @@ function sumCell(s, pages, u, tol, offDays) {
 async function showMonths() {
   const rows = (await getJSON('/api/months')).filter(m => m.month >= FY_START.slice(0, 7) || $('#early').checked);
   const staff = await getJSON('/api/staff').catch(() => null);  // a dashboard copy from before 2 Nov has none
-  const keys = ['phonepe', 'card', 'deposits', 'sales', 'hsd_litres', 'ms_litres'];
-  const total = { pages: 0, flagged: 0, failed: 0, testing_off: 0, unmatched: 0, first_flagged: null,
-    review: { ok: 0, differs: 0, to_check: 0 }, vinay: { page: 0, hdfc: 0, days: 0 }, iras: { days: 0, estimated: 0 },
-    udhar: { lines: 0, off: 0 }, khata: { lines: 0, off: 0 },
-    sums: Object.fromEntries(keys.map(k => [k, { page: 0, diff: 0, days: 0, off: 0 }])) };
-  for (const m of rows) {
-    for (const k of ['pages', 'flagged', 'failed', 'testing_off', 'unmatched']) total[k] += m[k];
-    for (const k in total.review) total.review[k] += m.review[k];
-    for (const k in total.vinay) total.vinay[k] += m.vinay[k];
-    for (const k in total.iras) total.iras[k] += m.iras?.[k] || 0;  // months published before 2 Nov have none
-    for (const k in total.udhar) total.udhar[k] += m.udhar?.[k] || 0;
-    for (const k in total.khata) total.khata[k] += m.khata?.[k] || 0;
-    for (const k of keys) for (const f in total.sums[k]) total.sums[k][f] += m.sums[k][f];
-  }
+  const total = HisaabModel.monthlyTotals(rows);
   const review = r => r.ok + r.differs + r.to_check ? `✓${r.ok} ✗${r.differs} ?${r.to_check}` : '<span class="muted">–</span>';
   const vinay = (v, pages) => !v.days ? '<td class="muted" title="HDFC statement not loaded for these days">no HDFC data</td>'
-    : `<td class="${Math.abs(v.page - v.hdfc) > 100 ? 'warn' : v.days === pages ? 'okc' : ''}" title="page ${inr(v.page)} · HDFC ${inr(v.hdfc)}">${diff(Math.round((v.page - v.hdfc) * 100) / 100, '₹')}${v.days < pages ? `<div class="sub">${v.days} of ${pages} compared</div>` : ''}</td>`;
+    : `<td class="${HisaabModel.vinayComparison(v, pages).className}" title="page ${inr(v.page)} · HDFC ${inr(v.hdfc)}">${diff(HisaabModel.vinayComparison(v, pages).difference, '₹')}${v.days < pages ? `<div class="sub">${v.days} of ${pages} compared</div>` : ''}</td>`;
   const cells = m => `<td>${m.pages}</td><td class="${m.flagged ? 'bad' : 'okc'}">` +
     (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first flagged page">${m.flagged} ❌</a>` : m.flagged ? `${m.flagged} ❌` : '0') +
     `</td><td class="${m.failed ? 'bad' : 'okc'}">${m.failed}</td><td>${review(m.review)}</td>` +
@@ -994,9 +1085,8 @@ function staffTable(st, rows) {  // each person's salaries by the month they wer
     ok: ['', '', ''] };
   const months = rows.map(m => m.month), short = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' });
   const cell = (p, mo) => {
-    const es = p.events.filter(e => e.date.slice(0, 7) === mo);
+    const { events: es, status: worst } = HisaabModel.staffPayments(p, mo);
     if (!es.length) return '<td class="muted">–</td>';
-    const worst = ['not_cut', 'changed', 'part', 'cut', 'ok'].find(s => es.some(e => e.status === s));
     const tip = es.map(e => `${monthName(e.month)} salary, paid ${day(e.date)}: ${inr(e.paid)}` +
       (e.lump ? ` (from the ${inr(e.lump.amount)} “${e.lump.label}”, split by the page’s notes)` : '') +
       (e.advances.length ? ` + advances ${e.advances.map(([d, a]) => `${inr(a)} (${day(d)})`).join(', ')} = ${inr(e.pay)}` : '') +
@@ -1004,10 +1094,10 @@ function staffTable(st, rows) {  // each person's salaries by the month they wer
     return `<td class="${MARK[worst][1]}" title="${esc(tip)}">${es.map(e => inr(e.pay)).join(' + ')} ${MARK[worst][0]}</td>`;
   };
   const open = p => !p.open.length ? '<td class="okc">–</td>' : `<td class="warn" title="${esc(p.open.map(([d, a]) => `${inr(a)} on ${day(d)}`).join('\n'))}">` +
-    `${inr(p.open.reduce((s, [, a]) => s + a, 0))}</td>`;
-  const lump = mo => { const us = st.unnamed.filter(u => u.date.slice(0, 7) === mo);
+    `${inr(HisaabModel.staffPayments(p).open)}</td>`;
+  const lump = mo => { const { payments: us, total } = HisaabModel.unnamedPayments(st.unnamed, mo);
     return !us.length ? '<td class="muted">–</td>' : `<td title="${esc(us.map(u => `${inr(u.amount)} on ${day(u.date)}: ${u.label}`).join('\n'))}">` +
-      `${inr(us.reduce((s, u) => s + u.amount, 0))}</td>`; };
+      `${inr(total)}</td>`; };
   return `<h3>Staff pay: each salary with the advances taken since the one before, by the month it was paid</h3><div class="mtable">` +
     '<table class="months"><thead><tr><th>Person</th>' + months.map(m => `<th>${short(m)}</th>`).join('') +
     '<th title="Advances taken after the last salary, for the next one to cut">Advances not cut yet</th></tr></thead><tbody>' +
@@ -1020,17 +1110,15 @@ function staffTable(st, rows) {  // each person's salaries by the month they wer
 }
 
 function catTable(rows, key, title) {
-  const inr0 = v => '₹' + Math.round(v).toLocaleString('en-IN'), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-  const cats = {};
-  for (const m of rows) for (const [c, v] of Object.entries(m[key])) (cats[c] ||= {})[m.month] = v;
-  const order = Object.keys(cats).sort((a, b) => sum(cats[b]) - sum(cats[a]));
+  const inr0 = v => '₹' + Math.round(v).toLocaleString('en-IN');
+  const { cats, order, totals, monthly, total } = HisaabModel.categoryTotals(rows, key);
   const short = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short' });
   return `<h3>${title}</h3><div class="mtable"><table class="months"><thead><tr><th>Category</th>` +
     rows.map(m => `<th>${short(m.month)}</th>`).join('') + '<th>Total</th></tr></thead><tbody>' +
     order.map(c => `<tr><th>${esc(c)}</th>` + rows.map(m => `<td>${cats[c][m.month] ? inr0(cats[c][m.month]) : '<span class="muted">–</span>'}</td>`).join('') +
-      `<td><b>${inr0(sum(cats[c]))}</b></td></tr>`).join('') +
-    '</tbody><tfoot><tr><th>Total</th>' + rows.map(m => `<td>${inr0(sum(m[key]))}</td>`).join('') +
-    `<td>${inr0(order.reduce((a, c) => a + sum(cats[c]), 0))}</td></tr></tfoot></table></div>`;
+      `<td><b>${inr0(totals[c])}</b></td></tr>`).join('') +
+    '</tbody><tfoot><tr><th>Total</th>' + monthly.map(v => `<td>${inr0(v)}</td>`).join('') +
+    `<td>${inr0(total)}</td></tr></tfoot></table></div>`;
 }
 
 async function showKhata() {  // ops/khata_view.py: the ledger book's accounts against the pages, sales and banks

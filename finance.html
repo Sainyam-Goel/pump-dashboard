@@ -68,6 +68,11 @@ tr:hover td { background: #181b2844; }
 .ledger-row .label { color: var(--muted); }
 .ledger-row .amt { font-variant-numeric: tabular-nums; font-weight: 600; }
 .line-item { display: flex; justify-content: space-between; padding: 7px 2px; border-bottom: 1px dashed #1a1d2e; font-size: 0.8rem; }
+#closeReview .line-item { gap: 1rem; align-items: baseline; }
+#closeReview a, #monthlyVerifyBody a { color: var(--petrol); white-space: nowrap; }
+#closeReview summary, #monthlyVerifyBody summary, #creditBody summary { cursor: pointer; padding: 6px 0; }
+#closeReview details, #monthlyVerifyBody details, #creditBody details { font-size: .82rem; line-height: 1.5; }
+#monthlyVerifyTable td:not(:first-child), #monthlyVerifyTable th:not(:first-child) { text-align: right; white-space: nowrap; }
 .line-item:last-child { border-bottom: none; }
 .line-item .desc { color: var(--text); }
 .line-item .amt { font-variant-numeric: tabular-nums; }
@@ -137,6 +142,8 @@ tr:hover td { background: #181b2844; }
 
 <!-- Summary cards -->
 <div class="grid grid-3" id="summaryCards"></div>
+<div class="section-title">Close review <span class="text-muted">selected period</span></div>
+<div class="card" id="closeReview"></div>
 
 <!-- P&L + Cash Flow -->
 <div class="grid grid-2">
@@ -156,7 +163,7 @@ tr:hover td { background: #181b2844; }
 <div class="grid grid-2">
   <div class="card">
     <div class="card-icon">&#x1F4B3;</div>
-    <div class="card-title">Settlement Verification <span class="text-muted" style="font-weight:500;text-transform:none;letter-spacing:0">ledger vs bank data</span></div>
+    <div class="card-title">Settlement Verification <span class="text-muted" style="font-weight:500;text-transform:none;letter-spacing:0">ledger vs processor statements</span></div>
     <div id="settlementBody" class="loading">Loading...</div>
   </div>
   <div class="card">
@@ -190,33 +197,22 @@ tr:hover td { background: #181b2844; }
   </div>
   <div class="card-sub text-muted" style="padding:6px 4px 0">
     Billed = IOCL invoice debits (PAD ledger). Paid = RTGS/auto-collect payments from the HDFC statement.
-    Cumulative variance = total paid &minus; total billed since Jan 2024 (positive = advance with IOCL).
+    Recorded payments less invoice debits since 1 Apr 2026, including advance-only months. Missing statements can change this difference. See PAD for the account balance.
   </div>
 </div>
 
-<!-- Monthly revenue verification -->
-<div class="section-title">Monthly Revenue Verification <span class="text-muted" style="font-weight:500;text-transform:none;letter-spacing:0">totalizer vs ledger OCR — fraud / accounting check</span></div>
-<div class="card" style="padding:0;overflow:hidden;border-radius:14px">
-  <div style="overflow-x:auto">
+<div class="section-title">Monthly fuel sales · IRAS vs ledger</div>
+<div class="card" style="overflow-x:auto">
   <table id="monthlyVerifyTable">
     <thead><tr>
-      <th>Month</th>
-      <th style="text-align:right">Totalizer HSD (L)</th>
-      <th style="text-align:right">Totalizer MS (L)</th>
-      <th style="text-align:right">Expected Revenue</th>
-      <th style="text-align:right">Ledger OCR Revenue</th>
-      <th style="text-align:right">Difference</th>
-      <th style="text-align:right">Diff %</th>
+      <th>Month</th><th>IRAS HSD (L)</th><th>IRAS MS (L)</th><th>IRAS revenue</th>
+      <th>Ledger revenue</th><th>Ledger − IRAS</th><th>Difference %</th><th>Days compared</th>
     </tr></thead>
-    <tbody id="monthlyVerifyBody"><tr><td colspan="7" class="loading">Loading...</td></tr></tbody>
+    <tbody id="monthlyVerifyBody"><tr><td colspan="8" class="loading">Loading...</td></tr></tbody>
   </table>
-  </div>
-  <div class="card-sub text-muted" style="padding:10px 14px 14px">
-    Expected = month-end minus month-start <b>totalizer</b> readings (hardware counters — ground truth,
-    immune to IRAS capture gaps), priced at the retail rate in force. Totalizer litres include testing
-    fuel (~5L/nozzle/day) which returns to the tank, so expected revenue runs slightly high.
-    June 2026 reconciles to +0.0% — the ledger is trustworthy there. Months with &gt;2% difference need
-    review (likely OCR HSD/MS swaps, missed entries, or accounting errors worth investigating).
+  <div class="card-sub">
+    Only completed IRAS days with independent ledger figures are compared. Expand a partial month for missing dates.
+    Differences use matched days only and exclude meter estimates. This is not a hardware totalizer check.
   </div>
 </div>
 
@@ -252,60 +248,36 @@ const HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KE
 let financeModel;
 const modelReady=import('./finance-model.mjs').then(module=>{financeModel=module;});
 
-// Dealer margins by price period — VERIFIED from 33 IOCL invoice line items
-// (local invoice PDFs: 7004824057 … 7009672342). Margins = retail − invoice cost.
-//   Apr 1 – May 16: MS 3.94 / HSD 2.56   (retail 95.16 / 87.61)
-//   May 17–18:      MS ~3.97 / HSD ~2.57 (retail 98.15 / 90.61, interpolated)
-//   May 19–22:      MS 3.97 / HSD 2.57   (retail 99.02 / 91.52, invoice 7006745468)
-//   May 23–24:      MS ~3.98 / HSD ~2.58 (retail 99.88 / 92.43, interpolated)
-//   May 25+:        MS 4.00 / HSD 2.58   (retail 102.48 / 95.14, invoice 7007022804+)
-const MARGIN_STEPS = [
-  { until: '2026-05-16', ms: 3.94, hsd: 2.56 },
-  { until: '2026-05-18', ms: 3.97, hsd: 2.57 },
-  { until: '2026-05-22', ms: 3.97, hsd: 2.57 },
-  { until: '2026-05-24', ms: 3.98, hsd: 2.58 },
-  { until: '9999-12-31', ms: 4.00, hsd: 2.58 },
-];
-
-function marginOn(date) {
-  for (const step of MARGIN_STEPS) {
-    if (date <= step.until) return { ms: step.ms, hsd: step.hsd };
-  }
-  return { ms: 4.00, hsd: 2.58 };
-}
-
 let period = 'day';
 let anchor = null;
 let latestDate = null;
 let ledger = [];
+let ledgerByDate = {};
+let currentReport;
 let credits = [];
 let expenses = [];
-let shiftTotals = [];   // { shift_date, hsd_liters, ms_liters, ... } — legacy, not used for COGS
+let customerCredits = [];
+let settlementHealth = null;
+let periodRequest = 0;
+let dataVersion = 0;
+let salesByDate = {};
 let calendarSales=[];
 let supplierAccounts=[];
-let supplierStatements=[];
 let digitalSales=[];
+let deductions = new Map();
 let customerBalances=[];
-let dayLiters = {};     // { date: { ms_l, hsd_l } } — calendar-day liters from iras_transactions (matches daily_ledger income frame)
 let settlements = [];   // { date, source, amount, transactions }
-let ccTxns = [];        // { date, gross_amount, msf, net_payable, batch_no }
-let fuelRates = [];     // { date, petrol_rate, diesel_rate }
-let priceChanges = [];  // price_change_stock (sql/031): the fuel in the tanks revalued at each price change
-let priceChangesError = null;  // set when they couldn't be loaded: the P&L says so instead of showing 0
-let nozzleReceipts = []; // { date, nozzle_id, reading } — for monthly totalizer check
-let lubeSales = [];      // { date, product, quantity, amount } — real lube income (P&L)
 let padData = null;
 let bankIocl = [];     // { date, withdrawal } — IOCL payments from the HDFC statement
-let bankAll = [];      // { date } — all bank statement rows (for health card)
-let invoiceDates = []; // { date } — tanker invoices (for health card)
-let registerDates = [];// { date } — physical register offloads (for health card)
+let bankAll = null;      // { rows, first, last } — bank statement health
+let invoiceDates = null; // { rows, first, last } — tanker invoice health
+let deliveries = [];
 let ioclChart = null;
 let chart = null;
 
 // Expense bins: the hisaab viewer's kharcha categories: the rules from categories.json (made at deploy from
 // ops/categories.json) and the owner's choices, read live from v_kharcha_category_choices (sql/029).
 let kharchaCats = null;
-const categorize = row => financeModel.kharchaCategory(row, kharchaCats);
 
 function fmt(n) { return n == null ? '--' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 function fmtR(n) { return n == null ? '--' : '\u20B9' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
@@ -315,17 +287,21 @@ function iso(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart
 function parseISO(s) { return new Date(s + 'T00:00:00'); }
 
 async function query(table, params = '') {
-  const parameters=new URLSearchParams(params);
-  const maximum=Number(parameters.get('limit'))||Infinity;
-  parameters.delete('limit');parameters.delete('offset');
-  let rows=[],offset=0;
-  while(rows.length<maximum){
-    parameters.set('limit',String(Math.min(500,maximum-rows.length)));parameters.set('offset',String(offset));
-    const res=await fetch(`${SUPABASE_URL}/${table}?${parameters}`,{headers:HEADERS});
-    if(!res.ok) throw new Error(`${table}: HTTP ${res.status}`);
-    const page=await res.json();if(!Array.isArray(page)) throw new Error(`${table}: unexpected response`);
-    rows.push(...page);if(page.length<Math.min(500,maximum-(rows.length-page.length))) break;
-    offset+=page.length;
+  const parameters = new URLSearchParams(params);
+  const maximum = Number(parameters.get('limit')) || Infinity;
+  parameters.delete('limit');
+  parameters.delete('offset');
+  const rows = [];
+  while (rows.length < maximum) {
+    const pageSize = Math.min(500, maximum - rows.length);
+    parameters.set('limit', String(pageSize));
+    parameters.set('offset', String(rows.length));
+    const response = await fetch(`${SUPABASE_URL}/${table}?${parameters}`, {headers: HEADERS});
+    if (!response.ok) throw new Error(`${table}: HTTP ${response.status}`);
+    const page = await response.json();
+    if (!Array.isArray(page)) throw new Error(`${table}: unexpected response`);
+    rows.push(...page);
+    if (page.length < pageSize) break;
   }
   return rows;
 }
@@ -338,51 +314,159 @@ async function rpc(name, body = {}) {
   return res.json();
 }
 
+async function loadSourceHealth(table) {
+  try {
+    const firstResponse = await fetch(`${SUPABASE_URL}/${table}?select=date&order=date.asc.nullslast&limit=1`, {
+      headers: {...HEADERS, Prefer: 'count=exact'},
+    });
+    if (!firstResponse.ok) throw new Error(`${table}: HTTP ${firstResponse.status}`);
+    const range = firstResponse.headers.get('Content-Range');
+    const count = range === '*/0' ? '0' : range?.match(/^0-0\/([1-9]\d*)$/)?.[1];
+    if (count == null || !Number.isSafeInteger(Number(count))) throw new Error(`${table}: unavailable count`);
+    const rows = Number(count);
+    const first = await firstResponse.json();
+    if (!Array.isArray(first) || first.length !== Math.min(rows, 1)) throw new Error(`${table}: unexpected response`);
+    if (!rows) return {rows: 0, first: null, last: null};
+    const last = await query(table, 'select=date&order=date.desc.nullslast&limit=1');
+    const valid = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+    if (!valid(first[0]?.date) || !valid(last[0]?.date) || first[0].date > last[0].date) {
+      throw new Error(`${table}: unavailable dates`);
+    }
+    return {rows, first: first[0].date, last: last[0].date};
+  } catch (error) {
+    console.warn(`${table} health not available:`, error);
+    return null;
+  }
+}
+
+async function loadCategoryRules() {
+  const response = await fetch('categories.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('categories.json: HTTP ' + response.status);
+  return response.json();
+}
+
+function applyCategoryChoices(rules, choices) {
+  if (!choices) return;
+  rules.labels = Object.fromEntries(choices.filter(c => c.scope === 'label').map(c => [c.key, c.category]));
+  rules.lines = Object.fromEntries(choices.filter(c => c.scope === 'line').map(c => [c.key, c]));
+}
+
+async function loadCategoryChoices() {
+  return query('v_kharcha_category_choices', 'select=key,scope,category,label,amount&order=key').catch(err => {
+    console.warn('kharcha category choices not available; bins follow the rules only', err);
+    return null;
+  });
+}
+
+async function loadReport(lo, hi, monthly = false) {
+  const report = await rpc('finance_report', {lo, hi, monthly});
+  return financeModel.readReport(report, lo, hi);
+}
+
+// Preserve every date on explicit historical exports without exceeding the RPC limit.
+async function exportFacts(dates) {
+  const facts = new Map();
+  for (let i=0; i<dates.length;) {
+    const lo=dates[i], last=financeModel.shiftDate(lo,365);
+    while (i<dates.length && dates[i]<=last) i++;
+    const report=await loadReport(lo, dates[i-1]);
+    for (const day of report.facts) facts.set(day.date,day);
+  }
+  return facts;
+}
+
+function creditQuery(start, end) {
+  return query('v_credit_events', 'order=date.asc,id.asc&select=date,party_name,type,amount,source,ref_no' + dateFilter(start, end));
+}
+
+function expenseQuery(start, end) {
+  return query('v_expense_events', 'order=date.asc,category.asc,amount.asc&select=date,category,amount' + dateFilter(start, end));
+}
+
+function dateFilter(start, end) {
+  return (start ? '&date=gte.' + start : '') + (end ? '&date=lte.' + end : '');
+}
+
+async function loadPeriodDetails(start, end) {
+  const [credits, expenses] = await Promise.all([creditQuery(start, end), expenseQuery(start, end)]);
+  return {credits, expenses};
+}
+
+async function loadFinanceData() {
+  const today = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const activityEnd = financeModel.shiftDate(today, -1);
+  const requests = {
+    ledger: () => query('v_reported_daily_inputs', 'order=date.asc&select=date,input_source,hsd_income,ms_income,total_income,total_expenses'),
+    customerCredits: () => query('v_credit_events', 'order=date.asc,id.asc&select=date,party_name,type,amount' +
+      dateFilter(financeModel.shiftDate(activityEnd, -59), activityEnd)),
+    settlementHealth: () => loadSourceHealth('settlements'),
+    kharchaCats: loadCategoryRules,
+    choices: loadCategoryChoices,
+    calendarSales: () => query('v_finance_sales_daily', 'order=date.asc&select=date,sales_complete,fuel_revenue,hsd_liters,ms_liters'),
+    padData: () => query('supplier_ledger_entries', 'select=date,description,category,debit,credit&order=date.asc,company_code.asc,entry_key.asc'),
+    supplierAccounts: () => query('v_supplier_account', 'order=company_code'),
+    deductions: () => query('phonepe_transactions',
+      'amount=eq.0&net_amount=lt.0&select=transaction_date,net_amount&order=transaction_date.asc,net_amount.asc').catch(()=>null),
+    customerBalances: () => query('v_customer_balances', 'order=party_name'),
+    bankIocl: () => query('bank_transactions', 'category=eq.iocl&order=date.asc,id.asc&select=date,withdrawal').catch(err => {
+      console.warn('bank_transactions not available:', err);
+      return [];
+    }),
+    bankAll: () => loadSourceHealth('bank_transactions'),
+    invoiceDates: () => loadSourceHealth('fuel_tanker_tracker'),
+    deliveries: () => query('tanker_unloading', 'order=date.asc,id.asc&select=date,ms_actual,ms_invoice,hsd_actual,hsd_invoice').catch(() => []),
+  };
+
+  // Keep at most six reads in flight, including the two category reads.
+  // Each worker takes the next source as soon as its own pagination finishes.
+  const pending = Object.entries(requests).values();
+  const data = {};
+  async function worker() {
+    for (const [key, load] of pending) data[key] = await load();
+  }
+  const results = await Promise.allSettled(Array.from({length: 6}, worker));
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
+  applyCategoryChoices(data.kharchaCats, data.choices);
+  return data;
+}
+
+let refreshInProgress = false;
 async function loadAll() {
+  if (refreshInProgress) return;
+  refreshInProgress = true;
+  dataVersion++;
+  periodRequest++;
   try {
     await modelReady;
-    const [l, c, e, s, lube, kc] = await Promise.all([
-      query('v_reported_daily_inputs', 'order=date.asc&select=date,hsd_income,ms_income,total_income,yesterday_cash,total_cash,phonepe,hdfc_card,bank_deposit,cash_picked,total_credit,total_expenses,cash_repayments,other_cash_in,other_cash_out,hisaab_fark'),
-      query('v_credit_events', 'order=date.asc,id.asc&select=date,party_name,type,amount,source,ref_no'),
-      query('v_expense_events', 'order=date.asc,category.asc,amount.asc&select=date,category,amount'),
-      query('settlements', 'order=date.asc&select=date,source,amount,transactions'),
-      query('lubricant_sales', 'order=date.asc&select=date,product,quantity,amount'),
-      fetch('categories.json', { cache: 'no-cache' }).then(r => {  // revalidated: a rule change shows at once
-        if (!r.ok) throw new Error('categories.json: HTTP ' + r.status); return r.json(); }),
-    ]);
-    ledger = l; credits = c; expenses = e; settlements = s; lubeSales = lube;
-    kharchaCats = kc;
-    try {
-      const chosen = await query('v_kharcha_category_choices', 'select=key,scope,category,label,amount&order=key');
-      kharchaCats.labels = Object.fromEntries(chosen.filter(c => c.scope === 'label').map(c => [c.key, c.category]));
-      kharchaCats.lines = Object.fromEntries(chosen.filter(c => c.scope === 'line').map(c => [c.key, c]));
-    } catch (err) { console.warn('kharcha category choices not available; bins follow the rules only', err); }
-    // Calendar-day liters from the daily_sales_liters RPC (server-side aggregation,
-    // matches the daily_ledger income frame). NOTE: the 9AM→9AM shift RPC
-    // (iss_shift_totals) bleeds into adjacent days and is NOT used for COGS.
-    [calendarSales,padData,supplierAccounts,supplierStatements,digitalSales,customerBalances]=await Promise.all([
-      query('v_finance_sales_daily','order=date.asc'),query('supplier_ledger_entries','order=date.asc,company_code.asc,entry_key.asc'),
-      query('v_supplier_account','order=company_code'),query('v_supplier_statement_coverage','order=period_start.asc'),
-      query('v_digital_sales_daily','order=date.asc,provider.asc'),
-      query('v_customer_balances','order=party_name')]);
-    shiftTotals=calendarSales.map(row=>({...row,shift_date:row.date,hsd_income:row.hsd_revenue,ms_income:row.ms_revenue}));
-    dayLiters=Object.fromEntries(calendarSales.map(row=>[row.date,{ms_l:Number(row.ms_liters)||0,hsd_l:Number(row.hsd_liters)||0}]));
-    try { priceChanges = await query('price_change_stock', 'order=switched_at.asc,product.asc&select=product,switched_at,old_rate,new_rate,stock_liters,gain'); priceChangesError = null; }
-    catch (err) { priceChanges = []; priceChangesError = err; console.warn('price_change_stock not available:', err); }
-    try { bankIocl = await query('bank_transactions', 'category=eq.iocl&order=date.asc,id.asc&select=date,withdrawal&limit=2000'); } catch (err) { bankIocl = []; console.warn('bank_transactions not available:', err); }
-    try { bankAll = await query('bank_transactions', 'order=date.asc,id.asc&select=date&limit=5000'); } catch (err) { bankAll = []; }
-    try { invoiceDates = await query('fuel_tanker_tracker', 'order=date.asc,id.asc&select=date&limit=1000'); } catch (err) { invoiceDates = []; }
-    try { registerDates = await query('tanker_unloading', 'order=date.asc,id.asc&select=date&limit=1000'); } catch (err) { registerDates = []; }
+    const data = await loadFinanceData();
+    ({
+      ledger, customerCredits, settlementHealth, kharchaCats, calendarSales,
+      padData, supplierAccounts, customerBalances,
+      bankIocl, bankAll, invoiceDates, deliveries,
+    } = data);
+
+    deductions = data.deductions ? financeModel.deductionTotals(data.deductions) : null;
+    ledgerByDate = Object.fromEntries(ledger.map(row => [row.date, row]));
+    // COGS uses calendar days, not the 9AM-to-9AM shift.
+    salesByDate = Object.fromEntries(calendarSales.map(row => [row.date, row]));
     const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
-    latestDate=calendarSales.filter(row=>row.date<today).at(-1)?.date || ledger.at(-1)?.date || null;
+    latestDate = financeModel.financeDates(calendarSales,ledger,today).latestDate;
     anchor = parseISO(latestDate);
     document.getElementById('errorBar').style.display = 'none';
-    render();
+    await render();
+    // These panels cover all dates and do not change on period navigation.
+    renderPad();
+    renderDataSources();
+    renderIoclVerify();
+    renderMonthlyVerify();
   } catch (err) {
     console.error(err);
     const el = document.getElementById('errorBar');
     el.style.display = 'block';
     el.textContent = '\u26A0\uFE0F Failed to load finance data: ' + err.message;
+  } finally {
+    refreshInProgress = false;
   }
 }
 
@@ -405,44 +489,13 @@ function nav(dir) {
 function goLatest() { anchor = parseISO(latestDate); render(); }
 
 // ---------- helpers ----------
-const ledgerByDate = () => { const m = {}; ledger.forEach(r => m[r.date] = r); return m; };
-
-// Latest fuel rate on or before a date
-function rateOn(date) {
-  let ms = null, hsd = null;
-  for (const r of fuelRates) {
-    if (r.date <= date && r.petrol_rate != null) { ms = r.petrol_rate; hsd = r.diesel_rate; }
-  }
-  return { ms, hsd };
-}
-
-// COGS for a day: calendar-day liters × (retail rate − date-aware dealer margin)
-function cogsForDay(date) {
-  const row=calendarSales.find(row=>row.date===date);
-  if(!row || row.fuel_cost_estimate==null || Number(row.invalid_sales)>0) return null;
-  return {hsd_l:Number(row.hsd_liters)||0,ms_l:Number(row.ms_liters)||0,
-    hsd:Number(row.hsd_cost_estimate)||0,ms:Number(row.ms_cost_estimate)||0,total:Number(row.fuel_cost_estimate)};
-}
 
 function periodRange() {
-  if (period === 'day') return { start: iso(anchor), end: iso(anchor) };
-  if (period === 'week') {
-    const d = new Date(anchor); const dow = (d.getDay() + 6) % 7;
-    d.setDate(d.getDate() - dow);
-    const end = new Date(d); end.setDate(end.getDate() + 6);
-    return { start: iso(d), end: iso(end) };
-  }
-  const start = anchor.getFullYear() + '-' + String(anchor.getMonth()+1).padStart(2,'0') + '-01';
-  const end = anchor.getFullYear() + '-' + String(anchor.getMonth()+1).padStart(2,'0') + '-' + String(new Date(anchor.getFullYear(), anchor.getMonth()+1, 0).getDate()).padStart(2,'0');
-  return { start, end };
+  return financeModel.periodRange(period, iso(anchor));
 }
 
 function daysInRange(start, end) {
-  const out = [];
-  const d = parseISO(start);
-  const last = parseISO(end);
-  while (d <= last) { out.push(iso(d)); d.setDate(d.getDate() + 1); }
-  return out;
+  return financeModel.daysInRange(start, end);
 }
 
 function periodLabel() {
@@ -453,136 +506,73 @@ function periodLabel() {
 }
 
 // ---------- rendering ----------
-function render() {
+async function render() {
   if (!latestDate) return;
-  document.getElementById('periodLabel').textContent = periodLabel();
+  const request = ++periodRequest;
   const { start, end } = periodRange();
-  const dates = daysInRange(start, end);
-  const present = dates.filter(d => calendarSales.some(row=>row.date===d) || ledgerByDate()[d]);
+  try {
+    const [details, report] = await Promise.all([
+      loadPeriodDetails(start, end), loadReport(start, end, period==='month'),
+    ]);
+    if (request !== periodRequest) return;
+    ({credits, expenses} = details);
+    currentReport = report;
+    digitalSales = report.facts.flatMap(day=>day.providers || []);
+    document.getElementById('errorBar').style.display = 'none';
+  } catch (error) {
+    if (request !== periodRequest) return;
+    const el = document.getElementById('errorBar');
+    el.style.display = 'block';
+    el.textContent = 'Failed to load period details: ' + error.message;
+    return;
+  }
+  document.getElementById('periodLabel').textContent = periodLabel();
+  const present = financeModel.presentDates(start,end,salesByDate,ledgerByDate);
 
-  renderSummary(present);
-  renderPnl(present);
-  renderCashFlow(present);
+  const totals = currentReport;
+  renderSummary(totals);
+  renderPnl(totals);
+  renderCashFlow(totals);
+  renderReview(totals, end);
   renderSettlements(start, end);
-  renderPad();
-  renderDataSources();
-  renderIoclVerify();
-  renderMonthlyVerify();
   renderLineItems(present, start, end);
   renderTrend(present, start, end);
-}
-
-// The fuel in the tanks revalued on a price-change day (sql/031). A change with a tank unread has gain null:
-// it adds nothing and the P&L names it.
-function stockGainOn(date) {
-  return priceChanges.filter(r=>r.switched_at.slice(0,10)===date && r.gain!=null).reduce((sum,r)=>sum+Number(r.gain),0);
-}
-
-// One day's operating facts and why it falls short of a full net (REVIEW_2026-10-29 §1.3).
-function dayFacts(date, L) {
-  const row=calendarSales.find(item=>item.date===date), cg=cogsForDay(date), close=L[date];
-  const est=!!row && !row.sales_complete && Number(row.est_fuel_revenue)>0;  // sales IRAS missed, from the meters (sql/030)
-  const dayEnd=Date.parse(date+'T23:59:59+05:30');
-  const iocl=supplierStatements.some(s=>s.period_start<=date && s.period_end>=date && s.complete &&
-    s.verified_chain && Date.parse(s.captured_at)>dayEnd);
-  const fees=(padData||[]).filter(t=>t.date===date && t.category==='fee').reduce((sum,t)=>sum+(Number(t.debit)||0),0)
-    +digitalSales.filter(d=>d.date===date).reduce((sum,d)=>sum+(Number(d.fees)||0),0);  // IOCL, card MSF and PhonePe fees
-  const lube=lubeSales.filter(x=>x.date===date).reduce((sum,x)=>sum+(Number(x.amount)||0),0);
-  const flags={sales:!!row?.sales_complete,estimated:est,prices:!!cg || (est && !Number(row.sales_transactions)),iocl,kharcha:!!close};
-  const gap=row?.meter_gap_liters;
-  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
-  const reason=date>=today?'day not over yet':!row?'no IRAS sales':
-    !flags.sales?(gap==null?'sales could not be checked':Number(gap)>5?`sales gap ${fmtL(gap)}`:'later sales not captured yet'):
-    !flags.prices?'a sale is missing its price':!iocl?'IOCL statement not captured yet':!close?'no kharcha recorded':'';
-  return {date,kind:financeModel.dayKind(flags),reason,
-    revenue:(Number(row?.fuel_revenue)||0)+(est?Number(row.est_fuel_revenue):0)+lube,
-    cogs:(cg?cg.total:0)+(est?Number(row.est_fuel_cost)||0:0),fees,exp:Number(close?.total_expenses)||0,stock:stockGainOn(date),
-    litres:(Number(row?.hsd_liters)||0)+(Number(row?.ms_liters)||0)+(est?(Number(row.est_hsd_liters)||0)+(Number(row.est_ms_liters)||0):0)};
-}
-
-function agg(present) {
-  const L = ledgerByDate();
-  let hsd = 0, ms = 0, other = 0, ledgerInc = 0, exp = 0, credit = 0, pp = 0, hdfc = 0, bank = 0, picked = 0;
-  let cogsTotal = 0, hsdL = 0, msL = 0, estRevenue = 0, estCost = 0;
-  let cashRepaid = 0, otherIn = 0, otherOut = 0, bankRepaid = 0;
-  let ioclMargin = 0, ioclFees = 0, digitalFees = 0;
-  present.forEach(d => {
-    const r = L[d];
-    if (r) {
-      // CASH FLOW income = ledger total_income (what the manager's cash reconciles to)
-      ledgerInc += r.total_income || 0;
-      exp += r.total_expenses || 0; credit += r.total_credit || 0;
-      pp += r.phonepe || 0; hdfc += r.hdfc_card || 0; bank += r.bank_deposit || 0; picked += r.cash_picked || 0;
-      cashRepaid += r.cash_repayments || 0; otherIn += r.other_cash_in || 0; otherOut += r.other_cash_out || 0;
-    }
-    // Calendar-day revenue and cost use the same classified transactions.
-    // The OCR daily_ledger hsd_income/ms_income are unreliable (HSD/MS swapped or
-    // inflated on many days — verified Jul 2026: 30/30 days inconsistent with liters).
-    const st = shiftTotals.find(x => x.shift_date === d);
-    if (st && st.hsd_income != null) hsd += Number(st.hsd_income);
-    if (st && st.ms_income != null) ms += Number(st.ms_income);
-    // Credit repayments (udhar received back) — cash inflow but NOT P&L revenue.
-    const cg = cogsForDay(d);
-    if (cg) { cogsTotal += cg.total; hsdL += cg.hsd_l; msL += cg.ms_l; }
-    if (st && !st.sales_complete && Number(st.est_fuel_revenue) > 0) {  // sales IRAS missed, from the meters (sql/030)
-      estRevenue += Number(st.est_fuel_revenue); estCost += Number(st.est_fuel_cost) || 0;
-    }
-  });
-  // Udhar repaid straight into HDFC or the co-op account (credit_ledger) never passes through the cash box; the cash
-  // repayments come from the page's cash flow (cash_repayments). type='credit' / 'payment' = repayment RECEIVED.
-  const { start, end } = periodRange();
-  credits.forEach(c => {
-    if (c.date < start || c.date > end) return;
-    if (c.type !== 'credit' && c.type !== 'payment') return;
-    if (c.source === 'bank_statement' || c.source === 'coop_statement') bankRepaid += Number(c.amount) || 0;
-  });
-  // OTHER INCOME = REAL lube sales only (lubricant_sales table).
-  lubeSales.forEach(x => { if (x.date >= start && x.date <= end) other += Number(x.amount) || 0; });
-  // IOCL account items (from the PAD ledger):
-  //   ioclFees   = non-invoice debits (e-lock, participation, leasing, license fee,
-  //                interest) on their posting day — real costs missing from the kharcha ledger
-  //   ioclMargin = YVR464 dealer-margin credits (extra IOCL income on top of the margin
-  //                already embedded in the invoice price). Each pays for the month its
-  //                narration names and posts at that month's end or the next month's start,
-  //                so only a whole-month view books it.
-  if (padData) {
-    padData.forEach(t => {
-      if(t.category==='fee' && t.date && t.date>=start && t.date<=end) ioclFees+=Number(t.debit)||0;
-      if(t.category==='dealer_margin' && period==='month' && t.date &&
-         financeModel.marginMonth(t.description,t.date)===start.slice(0,7)) ioclMargin+=Number(t.credit)||0;
-    });
-  }
-  digitalSales.forEach(d => { if (d.date >= start && d.date <= end) digitalFees += Number(d.fees) || 0; });  // card MSF, PhonePe
-  const changes = priceChanges.filter(r => r.switched_at.slice(0,10) >= start && r.switched_at.slice(0,10) <= end);
-  const stockGain = changes.reduce((sum, r) => sum + (Number(r.gain) || 0), 0), stockUnread = changes.filter(r => r.gain == null);
-  const manual=present.filter(date=>L[date]);
-  const opening=manual.length?L[manual[0]].yesterday_cash:null;
-  const closing=manual.length?L[manual.at(-1)].total_cash:null;
-  // हिसाब फर्क on the period's last page: cash missing against the book (its written sign isn't reliable)
-  const fark=manual.length?Math.abs(Number(L[manual.at(-1)].hisaab_fark)||0):0;
-  const breaks=financeModel.cashBreaks(manual.map(date=>L[date]));
-  const requested=daysInRange(start,end);
-  // The operating estimate counts complete days, and days that lack only kharcha separately.
-  const facts=requested.map(date=>dayFacts(date,L));
-  const monthLitres=period==='month'?calendarSales.filter(row=>row.date.startsWith(start.slice(0,7)))
-    .reduce((sum,row)=>sum+(Number(row.hsd_liters)||0)+(Number(row.ms_liters)||0)
-      +(!row.sales_complete && Number(row.est_fuel_revenue)>0?(Number(row.est_hsd_liters)||0)+(Number(row.est_ms_liters)||0):0),0):0;
-  const estimate=financeModel.periodEstimate(facts,period==='month'?{credit:ioclMargin,litres:monthLitres}:null);
-  const complete=facts.every(day=>day.kind==='complete');
-  const revenue = hsd + ms + other + estRevenue;
-  const estimateOnly = date => calendarSales.some(r => r.date === date && !Number(r.sales_transactions) && Number(r.est_fuel_revenue) > 0);
-  if(present.some(date=>!cogsForDay(date) && !estimateOnly(date))) cogsTotal=null;
-  else cogsTotal += estCost;
-  return { digitalFees, estRevenue, estCost, stockGain, stockUnread, hsd, ms, other, cashRepaid, otherIn, otherOut, fark, breaks, bankRepaid, income: revenue, revenue, ledgerInc, exp, credit, pp, hdfc, bank, picked, opening, closing, days: present.length, cogs: cogsTotal, hsdL, msL, ioclMargin, ioclFees,complete,estimate,missing:facts.filter(day=>day.kind!=='complete'),manualDays:manual.length,requestedDays:requested.length };
 }
 
 // "27 of 31 days complete", or "27 complete + 3 estimated from the meters, of 31 days"
 const daysCounted = (e, a) => e.estimatedDays ? `${e.completeDays} complete + ${e.estimatedDays} estimated from the meters, of ${a.requestedDays} days`
   : `${e.completeDays} of ${a.requestedDays} days complete`;
 
-function renderSummary(present) {
-  const a = agg(present);
-  const gross=financeModel.pnlEstimate(a).gross;
+function renderReview(a, end) {
+  const today = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const {days,flagged,litres,perLitre,fuels} = financeModel.reviewPeriod({a,end,today,
+    ledgerByDate:Object.fromEntries(a.facts.map(d=>[d.date,d.page])),
+    salesByDate:Object.fromEntries(a.facts.map(d=>[d.date,d.sale])),digitalSales,deductions,deliveries});
+  const el = document.getElementById('closeReview');
+  if (!days.length) { el.textContent='Review covers elapsed days from 1 Apr 2026.'; return; }
+  const links = flagged.map(({date,issues})=>{
+    const detail = issues.map(issue=>typeof issue==='string'?issue:
+      issue.text+(issue.format==='currency'?fmtR(issue.amount):fmt(issue.amount))+(issue.suffix||''));
+    return `<div class="line-item"><a href="hisaab.html#${date}">${fmtDate(date)}</a><span>${detail.join(' · ')}</span></div>`;
+  });
+  let html = `<div class="card-title">${links.length} of ${days.length} days to review · <a href="hisaab.html#${days.at(-1).date}">Open Hisaab</a></div>`;
+  html += '<div class="card-sub">Checks recorded inputs. Confirm statement coverage, timing and saved decisions in Hisaab.</div>';
+  if (perLitre!=null) {
+    html += `<div class="ledger-row"><span>Operating estimate per litre · ${fmtL(litres)} counted${a.valuation?' · provisional':''}</span><b>₹${fmt(perLitre)}</b></div>`;
+  }
+  for (const item of fuels) {
+    const {fuel,perLitre,drops,measured,total} = item;
+    if (perLitre!=null) html+=`<div class="card-sub">${fuel.toUpperCase()} · ₹${fmt(perLitre)}/L sales less estimated cost on complete days, before shared fees, expenses and stock changes</div>`;
+    if (drops) {
+      const detail = measured.map(r=>fmtDate(r.date)+' · '+fmtL(r.delta)).join('<br>');
+      html+=`<details><summary>${fuel.toUpperCase()} received less invoiced · ${measured.length ? fmtL(total) : 'unknown'} · ${measured.length}/${drops} measured</summary>${detail}<div class="card-sub">Gauge calibration and timing can affect these readings.</div></details>`;
+    }
+  }
+  el.innerHTML = html + (links.length>4 ?
+    '<details><summary>Review flagged dates</summary>'+links.join('')+'</details>' : links.join(''));
+}
+
+function renderSummary(a) {
   const e=a.estimate, shown=e.net??e.beforeKharcha;
   const note=e.net!=null?`${daysCounted(e, a)}${e.beforeKharchaDays?` &bull; ${e.beforeKharchaDays} more before kharcha`:''}`:
     e.beforeKharcha!=null?`${e.beforeKharchaDays} of ${a.requestedDays} days, no kharcha recorded`:
@@ -605,25 +595,14 @@ function renderSummary(present) {
       <div class="card-icon">&#x1F4C8;</div>
       <div class="card-title">${e.net==null && e.beforeKharcha!=null?'Before Kharcha':'Operating Estimate'}</div>
       <div class="stat-pair"><div class="card-value ${shown >= 0 ? 'text-green' : 'text-red'}">${fmtR(shown)}</div></div>
-      <div class="card-sub">IST calendar day. ${note}</div>
+      <div class="card-sub">IST calendar day. ${note}${a.valuation?' · Provisional stock valuation ('+a.valuation+')':''}</div>
     </div>`;
 }
 
-function renderPnl(present) {
-  const a = agg(present);
+function renderPnl(a) {
   const gross=financeModel.pnlEstimate(a).gross;
-  const e=a.estimate, notCounted=a.missing.filter(day=>day.kind==='incomplete');
+  const e=a.estimate, notCounted=a.notCounted;
   const el = document.getElementById('pnlBody');
-  // Per-liter cost = retail rate − dealer margin, using the rate in force at the
-  // period end (May 25+ = MS 102.48/HSD 95.14, margins 4.00/2.58).
-  let hsdCost = 0, msCost = 0;
-  if (present.length) {
-    const lastD = present[present.length - 1];
-    const rt = rateOn(lastD);
-    const m = marginOn(lastD);
-    if (rt.hsd) hsdCost = rt.hsd - m.hsd;
-    if (rt.ms) msCost = rt.ms - m.ms;
-  }
   let html = `
     <div class="ledger-row"><span class="label">HSD Sales</span><span class="amt text-green">${fmtR(a.hsd)}</span></div>
     <div class="ledger-row"><span class="label">MS Sales</span><span class="amt text-green">${fmtR(a.ms)}</span></div>`;
@@ -634,10 +613,8 @@ function renderPnl(present) {
   if (a.ioclMargin !== 0) html += `<div class="ledger-row"><span class="label">+ IOCL Dealer Margin (YVR464, whole month)</span><span class="amt text-green">+${fmtR(a.ioclMargin)}</span></div>`;
   html += `
     <div class="ledger-row"><span class="label">Estimated fuel cost — transaction-day prices and matching litres${a.estCost ? ` (incl. ${fmtR(a.estCost)} for the sales from the meters)` : ''}</span><span class="amt text-orange">&minus;${fmtR(a.cogs)}</span></div>${
-    priceChangesError ? `
-    <div class="warn">The fuel in the tanks at price changes couldn't be loaded, so gross and net leave it out. Reload the page.</div>` : ''}${
-    a.stockGain || a.stockUnread.length ? `
-    <div class="ledger-row"><span class="label">Fuel in the tanks revalued at price changes${a.stockUnread.length ? ` (${a.stockUnread.length} change${a.stockUnread.length > 1 ? 's' : ''} with a tank unread, not counted)` : ''}</span><span class="amt ${a.stockGain >= 0 ? 'text-green' : 'text-red'}">${a.stockGain >= 0 ? '+' : '&minus;'}${fmtR(Math.abs(a.stockGain))}</span></div>` : ''}
+    a.stockGain || a.unreadCount ? `
+    <div class="ledger-row"><span class="label">Fuel in the tanks revalued at price changes${a.unreadCount ? ` (${a.unreadCount} change${a.unreadCount > 1 ? 's' : ''} with a tank unread, not counted)` : ''}</span><span class="amt ${a.stockGain >= 0 ? 'text-green' : 'text-red'}">${a.stockGain >= 0 ? '+' : '&minus;'}${fmtR(Math.abs(a.stockGain))}</span></div>` : ''}
     <div class="ledger-row total"><span class="label">Gross Margin</span><span class="amt ${gross >= 0 ? 'text-green' : 'text-red'}">${fmtR(gross)}</span></div>
     <div class="ledger-row"><span class="label">Total Expenses (Kharcha)</span><span class="amt text-red">&minus;${fmtR(a.exp)}</span></div>`;
   if (a.ioclFees !== 0) html += `<div class="ledger-row"><span class="label">IOCL Fees &amp; Interest (e-lock, license, participation)</span><span class="amt text-red">&minus;${fmtR(a.ioclFees)}</span></div>`;
@@ -652,13 +629,11 @@ function renderPnl(present) {
   el.innerHTML = html;
 }
 
-function renderCashFlow(present) {
-  const a = agg(present);
+function renderCashFlow(a) {
   if(!a.manualDays){document.getElementById('cfBody').innerHTML='<div class="warn">No manager cash close entered for this period. Cash is unknown.</div>';return;}
   // The page's own cash flow (sql/028). Udhar repaid into HDFC or the co-op is shown as info, outside the sum.
   const el = document.getElementById('cfBody');
-  const expected = financeModel.expectedClosing(a);
-  const diff = Math.round((expected - a.closing) * 100) / 100;
+  const {expected,gap:diff,cashInHand,needsReview} = financeModel.cashContinuity(a);
   let html = `
     <div class="ledger-row"><span class="label">Opening Cash</span><span class="amt">${fmtR(a.opening)}</span></div>
     <div class="ledger-row"><span class="label">+ Fuel Sales (HSD + MS, ledger)</span><span class="amt text-green">+${fmtR(a.ledgerInc)}</span></div>
@@ -672,290 +647,94 @@ function renderCashFlow(present) {
     <div class="ledger-row"><span class="label">&minus; Expenses (Kharcha)</span><span class="amt text-red">&minus;${fmtR(a.exp)}</span></div>
     <div class="ledger-row"><span class="label">&minus; Other Cash Out</span><span class="amt text-red">&minus;${fmtR(a.otherOut)}</span></div>
     <div class="ledger-row total cashflow-closing"><span class="label">Closing Cash</span><span class="amt">${fmtR(a.closing)}</span></div>`;
-  if (a.fark) {
-    html += `<div class="warn">\u26A0\uFE0F Cash missing against the book (हिसाब फर्क): ${fmtR(a.fark)} &mdash; cash in hand ${fmtR(a.closing - a.fark)}</div>`;
+  if (a.fark && a.closing!=null) {
+    html += `<div class="warn">\u26A0\uFE0F Cash missing against the book (हिसाब फर्क): ${fmtR(a.fark)} &mdash; cash in hand ${fmtR(cashInHand)}</div>`;
   }
   if (a.bankRepaid > 0) {
     html += `<div class="warn">\u2139\uFE0F Udhar repaid into HDFC or the co-op (not through the cash box): ${fmtR(a.bankRepaid)}</div>`;
   }
-  if (Math.abs(diff) > 2) {
-    const why = a.breaks.length ? 'opening cash differs from the day before on ' + a.breaks.slice(0, 3).map(b =>
-      `<a href="hisaab.html#${b.date}">${fmtDate(b.date)}</a> (${b.jump > 0 ? '+' : ''}${fmtR(b.jump)})`).join(', ') : 'missing days or data errors';
-    html += `<div class="warn">\u26A0\uFE0F Recon gap: closing should be ${fmtR(expected)} (${fmtR(diff)} difference &mdash; ${why})</div>`;
+  if (a.cashMissing.length) html += `<div class="warn">Partial cash flow. Missing opening or closing cash on ${a.cashMissing.length} day(s). Period gap unknown.</div>`;
+  for (const b of a.breaks) {
+    html += `<div class="warn"><a href="hisaab.html#${b.date}">${fmtDate(b.date)}</a> opens ${fmtR(b.jump)} away from the preceding close.</div>`;
   }
+  if (needsReview) html += `<div class="warn">Closing should be ${fmtR(expected)} (gap ${fmtR(diff)}).</div>`;
   el.innerHTML = html;
 }
 
 function renderSettlements(start, end) {
-  const rows=digitalSales.filter(row=>row.date>=start && row.date<=end);
-  const claims=ledger.filter(row=>row.date>=start && row.date<=end);
   let html='';
-  for(const [provider,key,label] of [['phonepe','phonepe','PhonePe'],['cc_machine','hdfc_card','Card']]){
-    const result=financeModel.allocateCollections(claims.map(row=>({date:row.date,amount:row[key]})),
-      rows.filter(row=>row.provider===provider).map(row=>({date:row.date,amount:row.gross_amount})),0);
-    const statement=rows.filter(row=>row.provider===provider && row.date<=end);
-    const gross=statement.reduce((sum,row)=>sum+Number(row.gross_amount),0);
-    const fees=statement.reduce((sum,row)=>sum+Number(row.fees),0);
-    const net=statement.reduce((sum,row)=>sum+Number(row.net_amount),0);
+  for(const {provider,label,result,gross,fees,net,derived,coverage} of
+      financeModel.settlementSummary({digitalSales,ledger:currentReport.facts.map(d=>d.page).filter(Boolean),start,end,deductions})){
     html+=`<div class="ledger-row"><span class="label">${label} gross collections (transaction day)</span><span class="amt">${fmtR(gross)}</span></div>`;
     html+=`<div class="ledger-row"><span class="label">Fees / adjustments → net proceeds</span><span class="amt">${fmtR(fees)} → ${fmtR(net)}</span></div>`;
     html+=`<div class="card-sub">Ledger claim ${fmtR(result.claimed)}; allocated once ${fmtR(result.matched)}; unmatched claims ${fmtR(result.unmatched_claim)}, unallocated records ${fmtR(result.unmatched_records)}.</div>`;
-    if(!statement.length) html+='<div class="warn">Statement coverage is unavailable for this period; zero is not verified.</div>';
+    if (provider==='phonepe' && !deductions) html+='<div class="warn">PhonePe deductions unavailable. Differences need verification.</div>';
+    if (result.netFees) html+=`<div class="card-sub">${fmtR(result.netFees)} matches statement deductions on days recorded net. Check rental evidence in Hisaab. Cash entries unchanged.</div>`;
+    if (derived) html+=`<div class="warn">${derived} operator close(s) use statement figures and are excluded from independent matching.</div>`;
+    if(!coverage) html+='<div class="warn">Statement coverage is unavailable for this period; zero is not verified.</div>';
   }
   html+='<div class="card-sub">Calendar-day gross is compared with reported ledger claims. Manager closing-shift timing can differ. Settlement/value dates and bank credits are separate facts.</div>';
   document.getElementById('settlementBody').innerHTML=html;
-  return;
-  {
-  /* Legacy matching retained below for historical reference; no longer executed. */
-  const L = ledgerByDate();
-  // Aggregate ledger claims vs settlement records per source for the period.
-  // Settlements land ~1 day AFTER the sale (ledger day D settles on D or D+1),
-  // so compare ledger(D) against settlements(D) + settlements(D+1).
-  const dates = daysInRange(start, end).filter(d => L[d]);
-  const ppLedger = {}, hdfcLedger = {};
-  dates.forEach(d => {
-    const r = L[d];
-    ppLedger[d] = r.phonepe || 0;
-    hdfcLedger[d] = r.hdfc_card || 0;
-  });
-  const ppRec = {}, ccRec = {};
-  settlements.forEach(s => {
-    if (s.date < start || s.date > end) return;
-    const key = s.source && s.source.toLowerCase().includes('cc') ? 'cc' : (s.source && s.source.toLowerCase().includes('phone') ? 'phonepe' : 'other');
-    if (key === 'phonepe') ppRec[s.date] = (ppRec[s.date] || 0) + Number(s.amount || 0);
-    else if (key === 'cc') ccRec[s.date] = (ccRec[s.date] || 0) + Number(s.amount || 0);
-  });
-  // cc_transactions net per date
-  const ccNet = {};
-  ccTxns.forEach(t => { if (t.date >= start && t.date <= end) ccNet[t.date] = (ccNet[t.date] || 0) + Number(t.net_payable || 0); });
-
-  const dayAfter = (d) => { const dt = new Date(d + 'T12:00:00'); dt.setDate(dt.getDate() + 1); return dt.toISOString().slice(0, 10); };
-  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-  const ppL = sum(ppLedger);
-  // Ledger(D) vs settlements(D or D+1) — absorbs the 1-day bank lag
-  let ppMatched = 0;
-  dates.forEach(d => {
-    const amt = ppLedger[d];
-    const sToday = ppRec[d] || 0;
-    const sNext = ppRec[dayAfter(d)] || 0;
-    ppMatched += Math.min(amt, sToday) + Math.max(0, Math.min(amt - sToday, sNext));
-  });
-  const hdL = sum(hdfcLedger), ccS = sum(ccRec), ccN = sum(ccNet);
-
-  const el = document.getElementById('settlementBody');
-  const row = (label, ledgerAmt, actualAmt, note) => {
-    const diff = ledgerAmt - actualAmt;
-    const cls = Math.abs(diff) <= 500 ? 'recon-ok' : 'recon-bad';
-    return `<div class="line-item"><span class="desc">${label}</span><span class="amt">${fmtR(ledgerAmt)} <span class="text-muted">vs</span> ${fmtR(actualAmt)} <span class="${cls}">(${diff >= 0 ? '+' : ''}${fmtR(diff)})</span></span></div>`;
-  };
-
-  // Coverage: how many of the period's settlement dates have records at all?
-  const ppCoverage = dates.filter(d => (ppRec[d] || 0) > 0).length;
-  const coverageNote = ppCoverage === 0
-    ? ' <span class="badge badge-red" style="font-size:0.55rem">NO settlement records in period — pipeline may have been down</span>'
-    : (ppCoverage < dates.length * 0.5 ? ' <span class="badge badge-orange" style="font-size:0.55rem">partial settlement records</span>' : '');
-
-  let html = '';
-  html += row('PhonePe &mdash; ledger vs settlements (D/D+1)', ppL, ppMatched, '') + coverageNote;
-  html += row('HDFC/Card &mdash; ledger vs cc_transactions', hdL, ccN, '');
-  html += row('HDFC/Card &mdash; ledger vs settlements(src=cc)', hdL, ccS, '');
-  html += `<div class="card-sub text-muted" style="margin-top:8px">Ledger ${fmtDate(start)} &rarr; ${fmtDate(end)}. PhonePe matched with 1-day bank lag; ${ppCoverage}/${dates.length} days have settlement records.</div>`;
-  el.innerHTML = html;
-}
 }
 
 function renderPad() {
   const el = document.getElementById('padBody');
   if(!supplierAccounts.length){el.innerHTML='<div class="warn">No verified supplier statement is available.</div>';return;}
   let html='';
-  for(const account of supplierAccounts){
-    const balance=Number(account.closing_balance);
+  const {accounts,recent} = financeModel.supplierSummary(supplierAccounts,padData);
+  for(const account of accounts){
+    const balance=account.balance;
     html+=`<div class="pad-balance ${balance>0?'text-red':'text-green'}">${fmtR(Math.abs(balance))} ${balance>0?'owed':'advance'}</div>`;
     html+=`<div class="card-sub">Company ${financeModel.escapeHtml(account.company_code)} · captured ${new Date(account.captured_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Running-balance chain verified.</div>`;
     if(account.net_all_company_balance!=null) html+=`<div class="card-sub">Portal net all-company balance: ${fmtR(account.net_all_company_balance)} (shown separately from the company closing balance).</div>`;
   }
-  for(const entry of [...(padData||[])].reverse().slice(0,5)) html+=`<div class="line-item"><span class="desc">${fmtDate(entry.date)} ${financeModel.escapeHtml(entry.description)}</span><span class="amt">${Number(entry.credit)>0?'+':'−'}${fmtR(Number(entry.credit)||Number(entry.debit))}</span></div>`;
-  el.innerHTML=html;return;
-  {
-  /* Historical bookmarklet consumer, superseded by verified statement data. */
-  if (!padData || !padData.length) {
-    el.innerHTML = `<div class="text-muted" style="font-size:0.82rem">No PAD balance data. <br>Set up the <code>pad_balance</code> table and sync via the SDMS bookmarklet (see repo).</div>`;
-    return;
-  }
-  // PAD = "balance to pay" IOCL. Positive balance = the pump OWES IOCL.
-  // Headline = latest closing balance + same-day open delivery value.
-  const sorted = [...padData].sort((a, b) =>
-    b.date === a.date ? (Number(b.id || 0) - Number(a.id || 0)) : (b.date > a.date ? 1 : -1));
-  const closing = sorted.find(t => t.balance != null);
-  const last = closing || sorted[0];
-  const odv = sorted.find(t => t.type === 'OPEN_DELIVERY' && t.date === last.date);
-  const odvAmt = Number(odv?.amount || odv?.open_delivery_value || 0);
-  const bal = Number(last.balance != null ? last.balance : 0) + odvAmt;
-  const owed = bal > 0;
-  let html = `<div class="pad-balance ${owed ? 'text-red' : 'text-green'}">${fmtR(bal)}</div>`;
-  html += `<div class="card-sub">As of ${fmtDate(last.date)} &bull; PAD balance to pay IOCL${owed ? ' (owed)' : ' (in advance)'}`;
-  if (odvAmt > 0) html += ` &bull; incl. ${fmtR(odvAmt)} open deliveries`;
-  html += `</div>`;
-  // Recent activity (skip the headline row)
-  if (sorted.length > 1) {
-    html += '<div style="margin-top:10px"><div class="card-sub" style="margin-bottom:4px">Recent activity:</div>';
-    sorted.slice(1, 5).forEach(t => {
-      const amt = Number(t.amount || 0);
-      const isCredit = String(t.type || '').toUpperCase() === 'CREDIT' || (t.description || '').toUpperCase().includes('CREDIT');
-      html += `<div class="line-item"><span class="desc">${fmtDate(t.date)} ${t.description || ''}</span><span class="amt ${isCredit ? 'text-green' : 'text-red'}">${isCredit ? '+' : '-'}${fmtR(amt)}</span></div>`;
-    });
-    html += '</div>';
-  }
-  el.innerHTML = html;
-}
+  for(const entry of recent) html+=`<div class="line-item"><span class="desc">${fmtDate(entry.date)} ${financeModel.escapeHtml(entry.description)}</span><span class="amt">${entry.isCredit?'+':'−'}${fmtR(entry.amount)}</span></div>`;
+  el.innerHTML=html;
 }
 
 function renderMonthlyVerify() {
   const el = document.getElementById('monthlyVerifyBody');
-  const months={};
-  for(const row of calendarSales){
-    const month=row.date.slice(0,7);
-    const item=months[month] ||= {hsd:0,ms:0,revenue:0,ledgerFuel:0,days:0,manual:0};
-    item.hsd+=Number(row.hsd_liters)||0;item.ms+=Number(row.ms_liters)||0;
-    item.revenue+=Number(row.fuel_revenue)||0;item.days++;
-    const book=ledgerByDate()[row.date];
-    if(book){item.ledgerFuel+=Number(book.hsd_income||0)+Number(book.ms_income||0);item.manual++;}
-  }
-  el.innerHTML=Object.entries(months).map(([month,item])=>`<tr><td>${month}</td><td>${fmtL(item.hsd)}</td><td>${fmtL(item.ms)}</td><td>${fmtR(item.revenue)}</td><td>${fmtR(item.ledgerFuel)}</td><td>${item.manual===item.days?fmtR(item.ledgerFuel-item.revenue):'Incomplete manager inputs'}</td><td>${item.manual}/${item.days} days</td></tr>`).join('');
-  return;
-  {
-  if (!nozzleReceipts.length || !ledger.length) { el.innerHTML = '<tr><td colspan="7" class="loading">No data</td></tr>'; return; }
-
-  // Totalizer readings per date per nozzle
-  const nrByDate = {};
-  nozzleReceipts.forEach(r => {
-    if (!nrByDate[r.date]) nrByDate[r.date] = {};
-    nrByDate[r.date][r.nozzle_id] = Number(r.reading);
-  });
-  const dates = Object.keys(nrByDate).sort();
-
-  // Monthly ledger income
-  const ledByMonth = {};
-  ledger.forEach(r => {
-    const m = r.date.slice(0, 7);
-    if (!ledByMonth[m]) ledByMonth[m] = { hsd: 0, ms: 0, tot: 0 };
-    ledByMonth[m].hsd += r.hsd_income || 0;
-    ledByMonth[m].ms += r.ms_income || 0;
-    ledByMonth[m].tot += r.total_income || 0;
-  });
-
-  // Totalizer month boundary: month-start open (last reading of prev month) → month-end close.
-  // THIS is the ground truth (hardware counters, immune to capture gaps).
-  const monthDates = {};
-  dates.forEach(d => { const m = d.slice(0,7); if (d.startsWith('2026-')) (monthDates[m] = monthDates[m] || []).push(d); });
-  const mList = Object.keys(monthDates).sort();
-  const tz = {}; // month -> {hsd_l, ms_l, endDate}
-  mList.forEach((m, idx) => {
-    const endD = monthDates[m][monthDates[m].length - 1];
-    const end = nrByDate[endD];
-    let start;
-    if (idx > 0) { const pm = mList[idx-1]; start = nrByDate[monthDates[pm][monthDates[pm].length - 1]]; }
-    else { start = nrByDate[monthDates[m][0]]; }
-    const hsd = (end.NOZ11 - start.NOZ11) + (end.NOZ15 - start.NOZ15);
-    const ms = (end.NOZ10 - start.NOZ10) + (end.NOZ14 - start.NOZ14);
-    tz[m] = { hsd_l: hsd, ms_l: ms, endDate: endD };
-  });
-
-  // Expected revenue: month litres × applicable retail rate. Fuel prices changed
-  // mid-month (May 17/19/23/25), so price by the rate in force at month-end.
-  const rateAt = (date) => {
-    let ms = null, hsd = null;
-    for (const fr of fuelRates) { if (fr.date <= date && fr.petrol_rate != null) { ms = fr.petrol_rate; hsd = fr.diesel_rate; } }
-    return { ms, hsd };
-  };
-
-  // Build month list from ledger coverage (skip partial first/last months)
-  const months = Object.keys(ledByMonth).sort().filter(m => {
-    const days = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
-    const present = ledger.filter(r => r.date.startsWith(m)).length;
-    return present >= days - 3 && tz[m] && m > '2026-03'; // near-complete months with totalizer data
-  });
-
-  const rows = [];
-  months.forEach(m => {
-    const t = tz[m];
-    const rt = rateAt(t.endDate);
-    if (!rt.ms || !rt.hsd) return;
-    // Totalizer litres include testing/calibration (goes back to tank) — subtract
-    // ~5L/nozzle/day typical testing to get NET saleable litres. Use shift totals
-    // when available for the exact split; fall back to totalizer × rate.
-    const expHsd = t.hsd_l * rt.hsd;
-    const expMs = t.ms_l * rt.ms;
-    const expTot = expHsd + expMs;
-    if (!expTot) return;
-    const led = ledByMonth[m];
-    const diff = led.tot - expTot;
-    const pct = diff / expTot * 100;
-    const bad = Math.abs(pct) > 2;
-    rows.push({ m, tz: t, expHsd, expMs, expTot, ledTot: led.tot, diff, pct, bad });
-  });
-
-  if (!rows.length) { el.innerHTML = '<tr><td colspan="7" class="loading">No complete months</td></tr>'; return; }
-
-  let html = '';
-  rows.forEach(r => {
-    html += `<tr>
-      <td>${r.m.replace('2026-', '')}</td>
-      <td style="text-align:right">${fmt(r.tz.hsd_l)} L</td>
-      <td style="text-align:right">${fmt(r.tz.ms_l)} L</td>
-      <td style="text-align:right">${fmtR(r.expTot)}</td>
-      <td style="text-align:right">${fmtR(r.ledTot)}</td>
-      <td style="text-align:right;font-weight:700" class="${r.bad ? 'text-red' : 'text-green'}">${r.diff >= 0 ? '+' : ''}${fmtR(r.diff)}</td>
-      <td style="text-align:right;font-weight:700" class="${r.bad ? 'text-red' : 'text-green'}">${r.pct >= 0 ? '+' : ''}${fmt(r.pct)}%</td>
-    </tr>`;
-  });
-  el.innerHTML = html;
-}
-
+  const today = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const rows = financeModel.monthlyComparison(calendarSales,ledger,financeModel.fyStart,financeModel.shiftDate(today,-1));
+  el.innerHTML = rows.map(r=>{
+    const diff = r.diff;
+    const coverage = r.compared+'/'+r.expected+' days';
+    const missing = r.missing.map(x=>`<a href="hisaab.html#${x.date}">${x.date}</a> ${x.reason}`).join('<br>');
+    const cells = r.compared ? [fmtL(r.hsd),fmtL(r.ms),fmtR(r.revenue),fmtR(r.book),fmtR(diff),
+      r.percent!=null ? r.percent.toFixed(2)+'%' : '—'] : Array(6).fill('—');
+    return `<tr><td>${r.month}</td>${cells.map(x=>'<td>'+x+'</td>').join('')}<td>${
+      missing ? '<details><summary>Partial · '+coverage+'</summary>'+missing+'</details>' : coverage}</td></tr>`;
+  }).join('');
 }
 function renderLineItems(present, start, end) {
-  // Credits for the period — given (udhar) vs received back
-  const cIn = {}, cOut = {};
-  credits.forEach(r => {
-    if (r.date < start || r.date > end) return;
-    const amt = Number(r.amount) || 0;
-    const key = r.party_name || '?';
-    if(financeModel.creditKind(r.type)==='given') cIn[key]=(cIn[key]||0)+amt;
-    else if(financeModel.creditKind(r.type)==='received') cOut[key]=(cOut[key]||0)+amt;
-  });
-  const cKeys = Object.keys(cIn).concat(Object.keys(cOut)).filter((v, i, arr) => arr.indexOf(v) === i);
-  let cTotal = 0, cRecv = 0;
-  let chtml = cKeys.length ? '' : '<div class="text-muted" style="font-size:0.82rem;padding:8px 2px">No credit entries in this period</div>';
-  cKeys.sort((a, b) => ((cIn[b] || 0) - (cOut[b] || 0)) - ((cIn[a] || 0) - (cOut[a] || 0)));
-  cKeys.forEach(k => {
-    const given = cIn[k] || 0, recv = cOut[k] || 0;
-    cTotal += given; cRecv += recv;
+  const {parties,net} = financeModel.creditSummary(credits,start,end);
+  let chtml = parties.length ? '' : '<div class="text-muted" style="font-size:0.82rem;padding:8px 2px">No credit entries in this period</div>';
+  parties.forEach(({party:k,given,received:recv}) => {
     chtml += `<div class="line-item"><span class="desc">${financeModel.escapeHtml(k)}</span><span class="amt">${recv ? '<span class="text-green">received '+fmtR(recv)+'</span> ' : ''}${given ? '<span class="text-red">given '+fmtR(given)+'</span>' : ''}</span></div>`;
   });
-  if (cKeys.length) chtml += `<div class="ledger-row total"><span class="label">Net Udhar (given &minus; received)</span><span class="amt ${cTotal - cRecv > 0 ? 'text-red' : 'text-green'}">${fmtR(cTotal - cRecv)}</span></div>`;
+  if (parties.length) chtml += `<div class="ledger-row total"><span class="label">Net Udhar (given &minus; received)</span><span class="amt ${net > 0 ? 'text-red' : 'text-green'}">${fmtR(net)}</span></div>`;
   document.getElementById('creditSub').textContent = present.length ? (period === 'day' ? fmtDate(start) : fmtDate(start) + ' \u2013 ' + fmtDate(end)) : '';
   document.getElementById('creditBody').innerHTML = chtml;
-  const recorded=customerBalances.filter(row=>cKeys.includes(row.party_name));
-  for(const customer of recorded) document.getElementById('creditBody').innerHTML+=`<div class="card-sub">${financeModel.escapeHtml(customer.party_name)}: ${customer.verified_outstanding==null?'Outstanding unknown — opening balance unverified':fmtR(customer.verified_outstanding)+' outstanding'}; last repayment ${fmtDate(customer.last_repayment_date)}.</div>`;
-
-  // Expenses grouped by BIN (with per-category detail)
-  const eAgg = Object.create(null);        // bin → { total, items: {category: amt} }; bins are user-named
-  expenses.forEach(r => {
-    if (r.date < start || r.date > end) return;
-    const bin = categorize(r);
-    const cat = r.category || '?';
-    if (!eAgg[bin]) eAgg[bin] = { total: 0, items: Object.create(null) };
-    eAgg[bin].total += Number(r.amount) || 0;
-    eAgg[bin].items[cat] = (eAgg[bin].items[cat] || 0) + (Number(r.amount) || 0);
+  const today = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const activity = financeModel.customerActivity({credits:customerCredits,customerBalances,parties,today}).map(row=>{
+    const amount = row.verified_outstanding;
+    const share = row.share!=null ? ' · '+row.share.toFixed(1)+'% of verified dues' : '';
+    const balance = amount==null ? 'Opening unverified · outstanding unknown' : 'Current '+fmtR(amount)+share;
+    const age = row.age;
+    const payment = age==null ? 'No recorded repayment' : 'Last repayment '+age+' days ago';
+    const recent = row.recent;
+    const trend = recent ? ` · Fuel given less receipts, last 30 days ${fmtR(recent.current)}, previous 30 ${fmtR(recent.previous)}` : '';
+    return `<div class="card-sub">${financeModel.escapeHtml(row.party_name)} · ${balance} · ${payment}${trend}</div>`;
   });
-  const bins = Object.keys(eAgg).sort((a, b) => eAgg[b].total - eAgg[a].total);
-  let etotal = 0;
+  if (activity.length) document.getElementById('creditBody').insertAdjacentHTML('beforeend',
+    '<details><summary>Current balances and payment activity</summary>'+activity.join('')+'</details>');
+
+  const {bins,total:etotal} = financeModel.expenseSummary(expenses,kharchaCats,start,end);
   let ehtml = bins.length ? '' : '<div class="text-muted" style="font-size:0.82rem;padding:8px 2px">No expenses in this period</div>';
-  bins.forEach(bin => {
-    const b = eAgg[bin];
-    etotal += b.total;
+  bins.forEach(b => {
+    const bin = b.bin;
     ehtml += `<div class="bin-header">${financeModel.escapeHtml(bin)} <span style="float:right">${fmtR(b.total)}</span></div>`;
-    Object.entries(b.items).sort((a, b2) => b2[1] - a[1]).forEach(([cat, amt]) => {
+    b.items.forEach(([cat, amt]) => {
       ehtml += `<div class="line-item"><span class="desc">${financeModel.escapeHtml(cat)}</span><span class="amt">${fmtR(amt)}</span></div>`;
     });
   });
@@ -969,27 +748,16 @@ function renderLineItems(present, start, end) {
 function renderDataSources() {
   const el = document.getElementById('sourcesBody');
   if (!el) return;
-  const todayISO = iso(new Date());
-  const behind = lastD => lastD ? Math.max(0, Math.round((new Date(todayISO) - new Date(lastD)) / 864e5)) : null;
-  const lastOf = arr => arr.length ? arr[arr.length - 1].date : null;
-  const firstOf = arr => arr.length ? arr[0].date : null;
-
-  const sources = [
-    { name: 'HDFC bank statement', rows: bankAll.length, first: firstOf(bankAll), last: lastOf(bankAll), limit: 14, note: 'manual export' },
-    { name: 'IOCL supplier ledger', rows: padData ? padData.length : 0, first: padData?.[0]?.date, last: padData?.at(-1)?.date, limit: 30, note: 'full statement; balance-chain verified' },
-    { name: 'Tanker invoices (SDMS)', rows: invoiceDates.length, first: firstOf(invoiceDates), last: lastOf(invoiceDates), limit: 14, note: 'priced &amp; verified vs PAD' },
-    { name: 'IRAS calendar sales', rows: calendarSales.length, first: calendarSales[0]?.date, last: calendarSales.at(-1)?.date, limit: 2, note: 'IST midnight-to-midnight; matching revenue and cost population' },
-    { name: 'OCR hisaab (daily ledger)', rows: ledger.length, first: ledger.length ? ledger[0].date : null, last: ledger.length ? ledger[ledger.length - 1].date : null, limit: 7, note: 'manual OCR entry' },
-    { name: 'Settlements (PhonePe/CC)', rows: settlements.length, first: firstOf(settlements), last: lastOf(settlements), limit: 4, note: 'statement-derived' },
-    { name: 'Register offloads', rows: registerDates.length, first: firstOf(registerDates), last: lastOf(registerDates), limit: 30, note: 'physical register pages' },
-  ];
+  const todayISO = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const sources = financeModel.sourceHealth({todayISO,bankAll,padData,invoiceDates,calendarSales,ledger,settlements,settlementHealth,deliveries});
 
   let html = '';
   for (const s of sources) {
-    const b = behind(s.last);
+    const b = s.behind;
     let badge;
-    if (!s.last) badge = '<span class="badge" style="background:#f8717122;color:#f87171">no data</span>';
-    else if (b > s.limit) badge = `<span class="badge" style="background:#fbbf2422;color:#fbbf24">⚠️ ${b}d behind</span>`;
+    if (s.status==='unavailable') badge = '<span class="badge" style="background:#f8717122;color:#f87171">unavailable</span>';
+    else if (s.status==='empty') badge = '<span class="badge" style="background:#f8717122;color:#f87171">no data</span>';
+    else if (s.status==='stale') badge = `<span class="badge" style="background:#fbbf2422;color:#fbbf24">⚠️ ${b}d behind</span>`;
     else badge = '<span class="badge" style="background:#4ade8022;color:#4ade80">✅ fresh</span>';
     const range = s.first && s.first !== s.last ? `${fmtDate(s.first)} → ${fmtDate(s.last)}` : (s.last ? fmtDate(s.last) : '—');
     html += `<tr>
@@ -1003,27 +771,19 @@ function renderDataSources() {
 }
 
 // IOCL paid-vs-billed: monthly bars (bank payments vs PAD invoice debits) +
-// cumulative variance line (paid − billed, all-time from Jan 2024).
+// cumulative recorded payments less fuel invoices since the fiscal-year start.
 function renderIoclVerify() {
   const el = document.getElementById('ioclChart');
   if (!el) return;
-  const paid = {}, billed = {};
-  bankIocl.forEach(t => { const m = (t.date || '').slice(0, 7); if (m) paid[m] = (paid[m] || 0) + Number(t.withdrawal || 0); });
-  (padData || []).forEach(t => {
-    if(t.category!=='fuel_invoice') return;
-    const m = (t.date || '').slice(0, 7);
-    if(m) billed[m]=(billed[m]||0)+Number(t.debit||0);
-  });
-  // months from the earliest data point to now
-  const commonStart=bankIocl[0]?.date?.slice(0,7);
-  const commonEnd=bankIocl.at(-1)?.date?.slice(0,7);
-  const months=[...new Set([...Object.keys(paid),...Object.keys(billed)])].sort().filter(month=>commonStart && month>=commonStart && month<=commonEnd && Object.hasOwn(billed,month));
-  if (!months.length) { el.parentElement.innerHTML = '<div class="loading">No IOCL payment/invoice data yet</div>'; return; }
-  const labels = months.map(m => m.slice(5) + '/' + m.slice(0, 4));
-  const paidArr = months.map(m => Math.round(paid[m] || 0));
-  const billedArr = months.map(m => Math.round(billed[m] || 0));
-  let cum = 0;
-  const cumArr = months.map(m => { cum += (paid[m] || 0) - (billed[m] || 0); return Math.round(cum); });
+  const {rows,available} = financeModel.ioclComparison(bankIocl, padData || []);
+  if (!rows.length || !available) {
+    el.parentElement.innerHTML = '<div class="loading">Both bank payments and invoice records are needed.</div>';
+    return;
+  }
+  const labels = rows.map(r => r.month.slice(5) + '/' + r.month.slice(0,4));
+  const paidArr = rows.map(r => Math.round(r.paid));
+  const billedArr = rows.map(r => Math.round(r.billed));
+  const cumArr = rows.map(r => Math.round(r.variance));
 
   if (ioclChart) ioclChart.destroy();
   ioclChart = new Chart(el, {
@@ -1058,17 +818,9 @@ function renderIoclVerify() {
   });
 }
 
-function renderTrend(present, start, end) {  const L = ledgerByDate();
-  let days;
-  if (period === 'day') {
-    days = [];
-    for (let i = 13; i >= 0; i--) { const d = new Date(anchor); d.setDate(d.getDate() - i); days.push(iso(d)); }
-  } else {
-    days = daysInRange(start, end);
-  }
+function renderTrend(present, start, end) {
+  const {days,income:inc,expenses:exp} = financeModel.trendData({period,anchor:iso(anchor),start,end,ledgerByDate});
   const labels = days.map(d => { const dt = parseISO(d); return period === 'month' ? dt.toLocaleDateString('en-IN', { day: 'numeric' }) : dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); });
-  const inc = days.map(d => (L[d] ? (L[d].total_income || 0) : null));
-  const exp = days.map(d => (L[d] ? (L[d].total_expenses || 0) : null));
 
   document.getElementById('trendRange').textContent = period === 'day' ? '\u2014 last 14 days' : (fmtDate(days[0]) + ' \u2192 ' + fmtDate(days[days.length-1]));
 
@@ -1108,7 +860,7 @@ function csvEscape(v) {
 }
 
 // Round to 2dp — raw floats (393605.6699999999) look broken in Excel.
-const money = n => n==null?'':Math.round((Number(n)||0)*100)/100;
+const money = n => financeModel.money(n);
 
 function downloadCsv(filename, rows) {
   const csv = rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
@@ -1133,7 +885,7 @@ function pnlRows(a) {
   return [
     ['CALENDAR-DAY OPERATING ESTIMATE'],
     ['Reporting basis','IST midnight-to-midnight; transaction-price cost estimate'],
-    ['Inputs complete',a.complete?'yes':daysCounted(a.estimate, a)],
+    ['Inputs complete',a.complete?'yes':'No • '+daysCounted(a.estimate, a)+(a.valuation?' • stock '+a.valuation:'')],
     ['HSD Sales', money(a.hsd)],
     ['MS Sales', money(a.ms)],
     ...(a.estRevenue ? [['Sales IRAS missed, estimated from the meters', money(a.estRevenue)]] : []),
@@ -1141,15 +893,15 @@ function pnlRows(a) {
     ['Total Income (IRAS revenue + lube)', money(a.income)],
     ['IOCL Dealer Margin (YVR464)', money(a.ioclMargin)],
     ['Estimated fuel cost',a.cogs==null?'':money(a.cogs)],
-    ...(priceChangesError ? [['Fuel in the tanks revalued at price changes', 'not loaded']] :
-      a.stockGain || a.stockUnread.length ? [['Fuel in the tanks revalued at price changes', money(a.stockGain)]] : []),
+    ...(a.valuation==='not loaded' ? [['Fuel in the tanks revalued at price changes', 'not loaded']] :
+      a.stockGain || a.unreadCount ? [['Fuel in the tanks revalued at price changes', a.valuation || money(a.stockGain)]] : []),
     ['  COGS HSD liters', money(a.hsdL)],
     ['  COGS MS liters', money(a.msL)],
     ['Gross Margin', money(gross)],
     ['Total Expenses (Kharcha)', money(a.exp)],
     ['IOCL Fees & Interest', money(a.ioclFees)],
     ['Card & PhonePe Fees', money(a.digitalFees)],
-    ['Operating estimate (complete days)',net==null?'':money(net)],
+    ['Operating estimate (complete + meter-estimated days)',net==null?'':money(net)],
     ['Before-kharcha days',a.estimate.beforeKharchaDays],
     ['Before-kharcha estimate',a.estimate.beforeKharcha==null?'':money(a.estimate.beforeKharcha)],
   ];
@@ -1157,7 +909,8 @@ function pnlRows(a) {
 
 function cashFlowRows(a) {
   if (!a.manualDays) return [['CASH FLOW'], ['Cash unknown: no ledger day in this period']];
-  const recon = money(financeModel.expectedClosing(a) - a.closing);
+  const {gap,cashInHand} = financeModel.cashContinuity(a);
+  const recon = gap==null ? 'unknown' : gap;
   return [
     ['CASH FLOW'],
     ['Opening Cash', money(a.opening)],
@@ -1173,112 +926,129 @@ function cashFlowRows(a) {
     ['Less: Expenses (Kharcha)', money(a.exp)],
     ['Less: Other Cash Out', money(a.otherOut)],
     ['Closing Cash', money(a.closing)],
-    ...(a.fark ? [['Cash missing against the book (हिसाब फर्क)', money(a.fark)], ['Cash in hand', money(a.closing - a.fark)]] : []),
+    ...(a.fark && a.closing!=null ? [['Cash missing against the book (हिसाब फर्क)', money(a.fark)], ['Cash in hand', money(cashInHand)]] : []),
+    ...a.cashMissing.map(d=>['Missing cash close or opening',d]),
+    ...a.dailyGaps.map(r=>['Expected less written close '+r.date,money(r.gap)]),
+    ...a.breaks.map(b=>['Opening less prior closing '+b.date,money(b.jump)]),
     ['Recon Gap', recon],
   ];
 }
 
 // Daily detail — ledger columns (cash-flow) + IRAS P&L columns.
-function dailyRows(dates, L) {
+function dailyRows(dates, L, facts = new Map(currentReport.facts.map(day=>[day.date,day]))) {
   const rows = [[
     'Date', 'HSD Income (ledger)', 'MS Income (ledger)', 'Other Ledger Income', 'Total Ledger Income',
     'COGS', 'Expenses', 'Credits Given', 'PhonePe', 'HDFC', 'Bank Deposit', 'Cash Picked',
     'Opening Cash', 'Closing Cash', 'IRAS Revenue (HSD+MS)', 'Lube Sales', 'Net (P&L)', 'Day status',
+    'Meter revenue', 'Meter cost included in COGS', 'Meter HSD L', 'Meter MS L', 'Fees', 'Stock revaluation',
   ]];
-  dates.forEach(d => {
-    const r=L[d]||{};
-    const cg = cogsForDay(d);
-    const st = shiftTotals.find(x => x.shift_date === d);
-    const hasSt = st && (st.hsd_income != null || st.ms_income != null);
-    const hsdRev = hasSt ? Number(st.hsd_income || 0) : 0;
-    const msRev = hasSt ? Number(st.ms_income || 0) : 0;
-    let lube = 0;
-    lubeSales.forEach(x => { if (x.date === d) lube += Number(x.amount) || 0; });
-    const hasCogs = cg && (cg.hsd_l + cg.ms_l) > 0;
-    const cogs = hasCogs ? cg.total : 0;
-    const exp = r.total_expenses || 0;
-    // Daily figures leave out YVR464, which is booked to whole months.
-    const day=dayFacts(d,L);
-    const net=day.kind==='complete'?day.revenue-day.cogs-day.fees-day.exp+day.stock:null;
+  financeModel.dailyFinancials({dates,facts}).forEach(record => {
+    const {date:d,ledger:r,sales:st,day,net,status} = record;
     rows.push([
       d,
       money(r.hsd_income), money(r.ms_income),
-      money((r.total_income || 0) - (r.hsd_income || 0) - (r.ms_income || 0)),
+      money(record.otherIncome),
       money(r.total_income),
-      hasCogs ? money(cogs) : '', money(exp), money(r.total_credit),
+      day.priced ? money(day.cogs) : '', money(r.total_expenses), money(r.total_credit),
       money(r.phonepe), money(r.hdfc_card), money(r.bank_deposit), money(r.cash_picked),
       money(r.yesterday_cash), money(r.total_cash),
-      hasSt ? money(hsdRev + msRev) : '', money(lube), net == null ? '' : money(net),
-      day.kind==='complete' ? 'complete' : day.reason,
+      money(st?.fuel_revenue), money(day.lube), money(net),
+      status,
+      day.est ? money(st.est_fuel_revenue) : '', day.est ? money(st.est_fuel_cost) : '',
+      day.est ? money(st.est_hsd_liters) : '', day.est ? money(st.est_ms_liters) : '',
+      money(day.fees), day.provisional ? 'unknown' : money(day.stock),
     ]);
   });
   return rows;
 }
 
-function creditsRows(from, to) {
+function creditsRows(from, to, records = credits) {
   const rows = [['Date', 'Party', 'Meaning', 'Amount','Source','Reference']];
-  credits
-    .filter(c => (!from || c.date >= from) && (!to || c.date <= to))
-    .forEach(c=>rows.push([c.date,c.party_name,financeModel.creditKind(c.type),money(c.amount),c.source,c.ref_no]));
+  financeModel.creditEntries(records,from,to)
+    .forEach(c=>rows.push([c.date,c.party_name,c.meaning,money(c.amount),c.source,c.ref_no]));
   return rows;
 }
 
-function expensesRows(from, to) {
+function expensesRows(from, to, records = expenses) {
   const rows = [['Date', 'Category', 'Bin', 'Amount']];
-  expenses
-    .filter(e => (!from || e.date >= from) && (!to || e.date <= to))
-    .forEach(e => rows.push([e.date, e.category, categorize(e), money(e.amount)]));
+  financeModel.expenseEntries(records,kharchaCats,from,to)
+    .forEach(e => rows.push([e.date, e.category, e.bin, money(e.amount)]));
   return rows;
 }
 
 // One file per scope (multi-file bursts get blocked by browsers → files missing).
-function exportCsv() {
-  const scope = document.getElementById('exportScope').value;
-  const tag = iso(new Date()).replace(/-/g, '');
-  const L = ledgerByDate();
-  const allDates=[...new Set([...ledger.map(row=>row.date),...calendarSales.map(row=>row.date)])].sort();
+let exportInProgress = false;
+async function exportCsv() {
+  if (exportInProgress || refreshInProgress || !anchor) return;
+  exportInProgress = true;
+  const version = dataVersion;
+  const selectedPeriod = period;
+  const range = periodDates();
+  try {
+    const scope = document.getElementById('exportScope').value;
+    const tag = iso(new Date()).replace(/-/g, '');
+    const L = ledgerByDate;
+    const {allDates} = financeModel.financeDates(calendarSales,ledger,iso(new Date()));
 
-  if (scope === 'credits') { downloadCsv(`credits_all_${tag}.csv`, creditsRows(null, null)); return; }
-  if (scope === 'expenses') { downloadCsv(`expenses_all_${tag}.csv`, expensesRows(null, null)); return; }
-  if (scope === 'daily') { downloadCsv(`daily_ledger_all_${tag}.csv`, dailyRows(allDates, L)); return; }
+    // Keep export detail local: navigation must never replace a workbook's rows.
+    let detail = {};
+    if (scope === 'period') detail = await loadPeriodDetails(range.start, range.end);
+    else if (scope === 'full') detail = await loadPeriodDetails(null, null);
+    else if (scope === 'credits') detail.credits = await creditQuery(null, null);
+    else if (scope === 'expenses') detail.expenses = await expenseQuery(null, null);
+    const report = scope==='period' ? await loadReport(range.start,range.end,selectedPeriod==='month') : null;
+    const facts = report ? new Map(report.facts.map(day=>[day.date,day]))
+      : ['daily','full'].includes(scope) ? await exportFacts(allDates) : null;
+    if (version !== dataVersion) throw new Error('Finance data refreshed; export again.');
+    document.getElementById('errorBar').style.display = 'none';
+    if (scope === 'credits') { downloadCsv(`credits_all_${tag}.csv`, creditsRows(null, null, detail.credits)); return; }
+    if (scope === 'expenses') { downloadCsv(`expenses_all_${tag}.csv`, expensesRows(null, null, detail.expenses)); return; }
+    if (scope === 'daily') { downloadCsv(`daily_ledger_all_${tag}.csv`, dailyRows(allDates, L, facts)); return; }
 
-  const { start, end } = periodDates();
-  const label = period === 'day' ? start : start + '_to_' + end;
-  // Same day set as the screen (render: sales or ledger), so export and screen agree.
-  const present = daysInRange(start, end).filter(d => calendarSales.some(row => row.date === d) || L[d]);
-  const a = agg(present);
+    const { start, end } = range;
+    const label = selectedPeriod === 'day' ? start : start + '_to_' + end;
+    // Same day set as the screen (render: sales or ledger), so export and screen agree.
+    const present = report?.facts.filter(day=>day.page || day.sale).map(day=>day.date);
+    const a = report;
 
-  if (scope === 'period') {
+    if (scope === 'period') {
+      const rows = [
+        ['Bansiwala Filling Station - Finance Export'],
+        ['Period', start + ' to ' + end + ' (' + selectedPeriod + ' view)'],
+        [''],
+        ...pnlRows(a),
+        [''],
+        ...cashFlowRows(a),
+        [''],
+        ...dailyRows(present, L, facts),
+        [''],
+        ...creditsRows(start, end, detail.credits),
+        [''],
+        ...expensesRows(start, end, detail.expenses),
+      ];
+      downloadCsv(`finance_${label}.csv`, rows);
+      return;
+    }
+
+    // full — daily + credits + expenses in one workbook-style file
     const rows = [
-      ['Bansiwala Filling Station - Finance Export'],
-      ['Period', start + ' to ' + end + ' (' + period + ' view)'],
+      ['Bansiwala Filling Station - Full Export'],
+      ['Generated', iso(new Date())],
       [''],
-      ...pnlRows(a),
+      ...dailyRows(allDates, L, facts),
       [''],
-      ...cashFlowRows(a),
+      ...creditsRows(null, null, detail.credits),
       [''],
-      ...dailyRows(present, L),
-      [''],
-      ...creditsRows(start, end),
-      [''],
-      ...expensesRows(start, end),
+      ...expensesRows(null, null, detail.expenses),
     ];
-    downloadCsv(`finance_${label}.csv`, rows);
-    return;
+    downloadCsv(`full_export_${tag}.csv`, rows);
+  } catch (error) {
+    const el = document.getElementById('errorBar');
+    el.style.display = 'block';
+    el.textContent = 'Failed to export finance data: ' + error.message;
+  } finally {
+    exportInProgress = false;
   }
-
-  // full — daily + credits + expenses in one workbook-style file
-  const rows = [
-    ['Bansiwala Filling Station - Full Export'],
-    ['Generated', iso(new Date())],
-    [''],
-    ...dailyRows(allDates, L),
-    [''],
-    ...creditsRows(null, null),
-    [''],
-    ...expensesRows(null, null),
-  ];
-  downloadCsv(`full_export_${tag}.csv`, rows);
 }
 
 loadAll();
