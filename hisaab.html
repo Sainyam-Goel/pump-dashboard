@@ -89,14 +89,8 @@ table.grid { border-collapse: separate; border-spacing: 0; width: 100%; border: 
 .p-to_check { background: #fff3bf; color: #7a5d00; }
 .p-ok { background: #d3f9d8; color: #1b5e20; }
 .p-differs { background: #ffe3e3; color: #a51111; }
-#detail { position: sticky; bottom: 0; background: #fbfaff; border-top: 2px solid var(--sel); padding: 9px 14px 10px;
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, .06); }
-.dempty { color: var(--muted); font-size: 12.5px; }
 .dhead { display: flex; align-items: center; gap: 8px; }
 .dval { font-size: 15px; font-weight: 600; margin: 3px 0 5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.facts { font-size: 12.5px; display: grid; gap: 2px; max-height: 120px; overflow: auto; }
-.facts .bad { color: var(--red); }
-.facts .good { color: var(--green); }
 .review { display: grid; gap: 6px; margin-top: 8px; }
 .seg { display: flex; gap: 6px; }
 .seg button.on { border-color: transparent; font-weight: 600; }
@@ -145,16 +139,104 @@ td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
 .catrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; margin-top: 6px; }
 .catrow select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff; }
 .catrow label { display: flex; align-items: center; gap: 4px; }
-@media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; } }
 .login { margin: auto; display: grid; gap: 10px; width: min(340px, 92vw); text-align: center; }
 .login input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: #fff; }
+/* Register review */
+:root { --ink:#162e34; --muted:#52676d; --line:#d6e1e1; --soft:#f2f7f6; --sel:#00695d; --green:#116447; }
+body { font-size:14px; font-variant-numeric:tabular-nums; }
+header { background:#103b3e; color:white; padding:10px 16px; }
+.brand { font-size:21px; letter-spacing:-.6px; margin-right:12px; }
+header #saveState { color:white; }
+button, select, summary { min-height:34px; }
+button, header select, .options { color:var(--ink); }
+button:focus-visible, summary:focus-visible { outline:3px solid #168a92; outline-offset:1px; }
+header select { width: min(32vw,365px); }
+header #prev, header #next { font-size:22px; line-height:1; width:35px; }
+#tools { position:relative; margin-right:auto; }
+#tools > summary { color:white; padding:6px; }
+.options { position:absolute; background:white; top:44px; left:0; width:310px; z-index:20; box-shadow:0 10px 32px #0e393632; display:grid; gap:12px; padding:18px; border-radius:12px; }
+.scan, .reviewPane { display:grid; min-width:0; min-height:0; }
+.scan { grid-template-rows:auto minmax(0,1fr); background:#dce5e3; }
+.controls, .tabs, .dhead { display:flex; align-items:center; background:white; padding:8px 14px; gap:6px; border-bottom:1px solid var(--line); }
+#marks[aria-pressed=true], .tabs button:hover { background:#def3eb; color:#085848; }
+#side, #detail { grid-area:1/1; min-width:0; min-height:0; }
+#detail { position:relative; z-index:2; background:white; overflow:auto; padding:0 20px 28px; border:0; }
+.tabs, .dhead { position:sticky; top:0; z-index:2; }
+.tabs button { border:0; color:#145855; font-weight:600; flex:1; }
+.dhead { margin:0 -20px; }
+.dval { font-size:20px; }
+.facts { display:block; max-height:none; overflow:visible; font-size:14px; }
+#content { padding:20px; }
+h2 { font-size:20px; letter-spacing:-.45px; }
+h3 { font-size:13px; }
+#overview, #entries, .block { scroll-margin-top:60px; }
+#entries { margin-top:24px; }
+.counts, .amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.counts { margin:16px 0; }
+.counts button { background:var(--soft); text-align:left; padding:10px 12px; font-size:13px; border-radius:12px; }
+.pending { background:var(--soft); color:#145855; width:100%; }
+.counts strong { display:block; font-size:24px; line-height:1.2; }
+.counts .alert { background:#fff0e8; color:#91381e; border-color:#f5d8ca; }
+.counts .alert:last-child { background:#fff6dd; color:#7c530a; border-color:#f2dfaf; }
+.counts button:hover, .figure:hover { border-color:var(--sel); }
+.block { margin:20px 0; }
+.block p, .facts p { margin:5px 0 10px; color:var(--muted); overflow-wrap:anywhere; }
+.block summary, .facts summary { color:var(--ink); padding:11px 2px; font-weight:600; }
+.block details, .facts details { border-top:1px solid var(--line); }
+.calc[open] { padding:0 12px 10px; background:var(--soft); border-radius:10px; }
+.calc p { color:#933814; }
+.figure, .sourceName { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.figure { width:100%; text-align:left; padding:8px 12px; margin:5px 0; font-weight:600; overflow-wrap:anywhere; }
+.figure:disabled { background:#e4f3ee; cursor:default; }
+.figure small { display:block; font-size:13px; color:var(--muted); font-weight:400; }
+.comparison { padding:14px; border-radius:12px; border:1px solid var(--line); margin-bottom:10px; overflow-wrap:anywhere; }
+.sourceName { font-size:16px; }
+.tag { flex:none; font-size:12px; border-radius:20px; padding:4px 10px; background:var(--soft); }
+.tone-differs, .figure .tone-differs { color:#aa3319; }
+.tag.tone-differs { background:#ffede6; }
+.tone-verified, .figure .tone-verified { color:#116447; }
+.tone-close, .tone-estimated, .tone-shifted { color:#885504; }
+.amounts { text-align:right; background:var(--soft); padding:12px; border-radius:8px; margin:12px 0; font-size:12px; color:var(--muted); }
+.amounts b { display:block; font-size:16px; color:var(--ink); }
+.amounts .tone-differs { color:#a22f13; }
+.login { width:min(400px,94vw); background:white; padding:32px; border-radius:18px; border:1px solid var(--line); }
+@media(max-width:900px) {
+  main { grid-template-rows:38% 62%; grid-template-columns:minmax(0,1fr); }
+  header { gap:5px; padding:7px; }
+  header select { min-width:0; flex:1; }
+  #tools { margin:0; position:static; }
+  .options { left:auto; right:6px; top:48px; }
+  #saveState:empty { display:none; }
+  .controls, .tabs { padding:5px 8px; gap:3px; }
+  #content { padding:14px; }
+  .tabs button { padding:4px; }
+  .counts { gap:5px; }
+  .counts button { padding:9px; font-size:12px; }
+  .amounts { padding:9px 6px; }
+  .amounts b { font-size:14px; }
+  .comparison { padding:10px; }
+  .brand { font-size:17px; margin:0; }
+  .controls strong { font-size:12px; }
+}
+@media(max-width:380px) { .controls strong {display:none;} }
+.equation { color:var(--muted); padding:4px 0 10px; }
+.equation strong { color:var(--ink); font-size:16px; }
+.tableScroll { overflow-x:auto; }
+.options { max-height:80dvh; overflow:auto; }
+@media(max-width:500px) {
+  .grid td,.grid th { padding:5px 4px; }
+  .row { gap:4px; padding:6px; }
+  .mk { white-space:normal; }
+}
 </style>
 </head>
 <body>
 <header>
-  <button id="prev" title="Previous page (←)">◀</button>
-  <select id="pick" aria-label="Page" title="❌ a sum fails or a source differs · · no difference flagged · ✗ failed sums · ≠ sources that differ · ✎ your notes"></select>
-  <button id="next" title="Next page (→)">▶</button>
+  <strong class="brand">Hisaab</strong>
+  <button id="prev" title="Previous page (←)" aria-label="Previous page">‹</button>
+  <select id="pick" aria-label="Page" title="Choose a register page"></select>
+  <button id="next" title="Next page (→)" aria-label="Next page">›</button>
+  <details id="tools"><summary>Tools</summary><div class="options">
   <label title="Show differences, OCR disputes, checks awaiting evidence and pages with notes"><input type="checkbox" id="only"> Needs review</label>
   <label>Go to date <input type="date" id="goDate"></label>
   <label title="Also list the pages from before the fiscal year starts on 1 April"><input type="checkbox" id="early"> Show Feb–Mar</label>
@@ -162,20 +244,27 @@ td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
   <button id="inboxBtn" title="Upload new hisaab photos and statements">Add files</button>
   <button id="khataBtn" title="The credit khata and salary sheets against the pages and the banks">Khata</button>
   <span class="legend">
-    <span><i style="border-color: var(--red)"></i>sum fails</span>
-    <span><i style="border-color: var(--orange)"></i>differs from a source</span>
-    <span><i style="border-color: var(--green)"></i>matches a source</span>
-    <span><i style="border-color: var(--blue)"></i>other</span>
+    <span><i style="border-color:var(--red)"></i>Failed check</span>
+    <span><i style="border-color:var(--orange)"></i>Source differs</span>
+    <span><i style="border-color:var(--green)"></i>Direct match</span>
+    <span><i style="border-color:var(--blue)"></i>Other</span>
   </span>
-  <span class="spacer"></span>
-  <span id="snap" class="muted"></span>
-  <button id="zoomOut" title="Zoom out (−)">−</button><span id="zoomLabel">100%</span><button id="zoomIn" title="Zoom in (+)">+</button>
-  <button id="fitWidth" title="Fit the width (0)">Width</button><button id="fitPage" title="Show the whole page">Page</button>
+  <span id="snap" class="muted"></span></div></details>
   <span id="saveState" class="muted"></span>
 </header>
 <main>
+  <div class="scan"><div class="controls">
+  <strong>Register</strong>
+  <button id="marks" title="Show or hide photo markings" aria-pressed="true">Marks</button>
+  <span class="spacer"></span>
+  <button id="zoomOut" title="Zoom out (−)">−</button><span id="zoomLabel">100%</span><button id="zoomIn" title="Zoom in (+)">+</button>
+  <button id="fitWidth" title="Fit the width (0)">Width</button><button id="fitPage" title="Show the whole page">Page</button>
+  </div>
   <div id="photoPane"><div id="photoMessage" class="muted" role="status"></div><div id="stage"><img id="photo" alt="Page photo"><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
-  <aside id="side"><div id="pageMessage" role="status"></div><div id="content"></div><div id="detail"></div></aside>
+  </div>
+  <div class="reviewPane"><aside id="side">
+  <nav class="tabs" aria-label="Page sections"><button data-target="overview">Overview</button><button data-target="math">Sums</button><button data-target="sources">Sources</button><button data-target="entries">Entries</button></nav>
+  <div id="overview"></div><div id="pageMessage" role="status"></div><div id="content"></div></aside><aside id="detail" hidden></aside></div>
   <section id="months" hidden></section>
   <section id="inbox" hidden></section>
   <section id="khata" hidden></section>
@@ -325,8 +414,16 @@ const FUEL_BY = { written: 'Written on the page', rate: 'Not written; worked out
 
 const kindOf = l => l.section === 'note' ? (l.item === 'stock_note' ? 'Stock note' : '')
   : l.section === 'check' && l.item === 'other' ? 'Other' : l.item === 'entry' ? '' : (ITEM[l.item] ?? l.item ?? '');
-const statusClass = l => l.check === 'fail' ? 'fail' : l.source === 'differs' ? 'differs'
-  : l.source === 'verified' || l.source === 'shifted' ? 'verified' : '';
+function statusClass(l) {
+  if (l.check === 'fail') return 'fail';
+  if (l.source === 'differs') return 'differs';
+  if (l.source !== 'verified') return '';
+  return l.sources.some(i => {
+    const source = S.page.sources[i];
+    return source.status === 'verified' && source.places.length === 1 && source.places[0] === l.place;
+  }) ? 'verified' : '';
+}
+
 const flagged = p => p.failed || p.differs || p.notes || p.new || p.disputed || p.pending || p.iras_flags || p.unreviewed;
 const shown = p => p.date === S.date || ((p.date >= FY_START || $('#early').checked) && (!$('#only').checked || flagged(p)));
 
@@ -335,7 +432,8 @@ function describe(l) {
   if (l.section === 'meter') return `${l.meter} ${kindOf(l).toLowerCase()}: ${n(l.reading ?? l.liters)}${l.line_no > 10 ? ' (2nd table)' : ''}`;
   if (l.section === 'sales') return `${l.fuel} ${kindOf(l).toLowerCase()}: ${n(l.item === 'rate' ? l.rate : l.item === 'amount' ? l.amount : l.liters)}`;
   if (l.section === 'stock') return `Stock ${kindOf(l)}: dip ${n(l.reading)} · ${n(l.liters)} L`;
-  const bits = [SIGN[l.sign] ? SIGN[l.sign] + n(l.amount) : n(l.amount ?? l.reading), kindOf(l), l.label,
+  const amount = l.section === 'cash_flow' && l.amount != null ? inr(l.amount) : n(l.amount ?? l.reading);
+  const bits = [(SIGN[l.sign] ? SIGN[l.sign] + ' ' : '') + amount, kindOf(l), l.label,
     l.party && l.party !== l.label ? '→ ' + l.party : '', ['udhar', 'jama'].includes(l.section) ? l.fuel_shown || l.fuel : '',
     l.liters != null && l.amount != null ? n(l.liters) + ' L' : '', l.note && l.note !== l.label ? l.note : ''];
   return `${sec}: ${bits.filter(Boolean).join(' · ')}`;
@@ -479,7 +577,7 @@ async function signIn() {
   DB = createClient(SUPABASE, PUBLISHABLE_KEY);
   const { data: { session } } = await DB.auth.getSession();
   if (session && (await DB.rpc('is_pump_operator')).data === true) {
-    $('#saveState').insertAdjacentHTML('beforebegin', '<a href="./">Dashboard</a><a href="finance.html">Finance</a>' +
+    $('#snap').insertAdjacentHTML('beforebegin', '<a href="./">Dashboard</a><a href="finance.html">Finance</a>' +
       '<button id="signOut" title="Sign out on this device">Sign out</button>');
     $('#signOut').onclick = () => DB.auth.signOut().then(() => location.reload());
     return true;
@@ -502,9 +600,10 @@ function remembered() {
 }
 
 function optLabel(p) {
-  const f = [p.failed ? `✗${p.failed}` : '', p.differs ? `≠${p.differs}` : '', p.notes ? `✎${p.notes}` : '',
-    p.disputed ? `OCR ${p.disputed}` : '', p.pending || p.iras_flags || p.unreviewed ? 'review' : ''].filter(Boolean).join(' ');
-  return `${p.failed || p.differs ? '❌' : '·'}${p.new ? ' 🆕' : ''} ${day(p.date)}${f ? '   ' + f : ''}${p.boxed ? '' : '   · no boxes yet'}`;
+  const labels = [day(p.date), p.new && 'New', p.failed && p.failed + ' failed', p.differs && p.differs + (p.differs === 1 ? ' difference' : ' differences'),
+    p.disputed && p.disputed + ' disputed', p.notes && p.notes + (p.notes === 1 ? ' note' : ' notes'),
+    (p.pending || p.iras_flags || p.unreviewed) && 'Review', !p.boxed && 'No boxes'];
+  return labels.filter(Boolean).join(' · ');
 }
 
 function fillPicker() {
@@ -523,7 +622,7 @@ async function loadIndex() {
   S.sourceCoverage = j.source_coverage;
   fillPicker();
   const fy = j.pages.filter(p => p.date >= FY_START), unboxed = j.pages.filter(p => !p.boxed).length;
-  $('#snap').textContent = `❌ ${fy.filter(p => p.failed || p.differs).length} of ${fy.length} pages since 1 Apr` +
+  $('#snap').textContent = `${fy.filter(p => p.failed || p.differs).length} of ${fy.length} pages with differences since 1 Apr` +
     `${unboxed ? ` · ${unboxed} without boxes` : ''} · data from ${j.pulled.replace('T', ' ')}`;
 }
 
@@ -583,7 +682,13 @@ function marks(l) {
   const out = [], nt = S.page.notes.lines?.[l.place];
   if (l.check === 'ok') out.push(`<span class="m good" title="Adds up: ${esc(l.check_notes.join('; '))}">✓</span>`);
   if (l.check === 'fail') out.push(`<span class="m bad" title="${esc(l.check_notes.join('; '))}">✗</span>`);
-  if (l.source) out.push(`<span class="m st-${l.source} ic" title="${ST[l.source][1]}: ${esc(l.sources.map(i => S.page.sources[i].name).join(', '))}">${ST[l.source][0]}</span>`);
+  if (l.source) {
+    const linked = l.sources.map(i => S.page.sources[i].name).join(', ');
+    const direct = statusClass(l) === 'verified';
+    const scope = !direct && l.source === 'verified' ? 'Linked check' : ST[l.source][1];
+    const tone = !direct && ['verified','shifted'].includes(l.source) ? 'close' : l.source;
+    out.push(`<span class="m st-${tone} ic" title="${scope} · ${esc(linked)}">${ST[tone][0]}</span>`);
+  }
   if (l.resolution === 'photo') out.push(`<span class="m" title="Settled on the photo: ${esc(l.why || '')}">📷</span>`);
   if (l.resolution === 'owner') out.push('<span class="m" title="Changed by you">✍</span>');
   if (l.disputed?.length) out.push(`<span class="m words" title="The two models read the ${esc(l.disputed.join(', '))} differently">Aa</span>`);
@@ -648,17 +753,105 @@ function rowHtml(l) {
     `<span class="v">${v}</span><span class="w">${kind ? `<b>${esc(kind)}</b> ` : ''}${esc(bits.filter(Boolean).join(' · '))}${fuel}${chip}</span>${marks(l)}</div>`;
 }
 
+function sourceGap(s) {
+  if (s.status === 'uncovered' || s.page == null || s.other == null || s.diff == null) return '—';
+  if (s.diff === 0) return 'Equal';
+  return val(Math.abs(s.diff), s.unit) + (s.diff > 0 ? ' higher' : ' lower');
+}
+
+function sourceLabel(s) {
+  return ({verified:'Matches', shifted:'Across dates', differs:'Differs', close:'Check context',
+    estimated:'Estimate', uncovered:'Unverified'})[s.status] || 'Unverified';
+}
+
+function lineEvidence(l, sources) {
+  if (!l.sources.length) return '<small>No linked source</small>';
+  return l.sources.map(i => {
+    const s = sources[i];
+    const scope = s.places.length > 1 ? 'Group · ' : '';
+    return `<small class="tone-${s.status}">${scope}${sourceLabel(s)} · ${esc(s.name)}</small>`;
+  }).join('');
+}
+
+function figures(places, inDetail = false) {
+  const lines = places.map(place => S.by[place]).filter(Boolean);
+  return lines.map(l => {
+    const current = inDetail && l.place === S.sel;
+    return `<button class="figure" data-jump="${esc(l.place)}" data-places="${esc(l.place)}" ${current ? 'disabled' : ''}>
+      <span>${esc(describe(l))}${current ? ' · Selected' : ''}${l.disputed.length ? ' · Check reading' : ''}
+      ${lineEvidence(l, S.page.sources)}</span>${current ? '' : '›'}</button>`;
+  }).join('');
+}
+
+// Show only the written sequence. The existing check supplies the verdict.
+function cashTrace(lines) {
+  if (lines.length < 3 || lines.some(l => l.section !== 'cash_flow' || l.amount == null)) return '';
+  const rows = [...lines].sort((a, b) => a.line_no - b.line_no);
+  if (rows.at(-1).sign !== '=' || !['', '=', '+'].includes(rows[0].sign)) return '';
+  if (rows.slice(1).some((l, i) => l.line_no !== rows[i].line_no + 1)) return '';
+  if (rows.slice(1, -1).some(l => !['+', '-'].includes(l.sign))) return '';
+  return rows.map((l, i) => (i ? (l.sign === '-' ? '−' : l.sign) + ' ' : '') + inr(l.amount)).join(' ');
+}
+
+function needsFigureReview(c) {
+  return c.places.some(place => {
+    const line = S.by[place];
+    return line && (line.disputed.length || line.sources.some(i => S.page.sources[i].status === 'differs'));
+  });
+}
+
+function calculation(c, failed, expanded = false, inDetail = false) {
+  const linked = c.places.map(place => S.by[place]).filter(Boolean);
+  const trace = linked.length === c.places.length ? cashTrace(linked) : '';
+  if (trace) linked.sort((a, b) => a.line_no - b.line_no);
+  const warning = !failed && needsFigureReview(c);
+  if (inDetail && trace && linked.at(-1).place === S.sel) expanded = true;
+  const lines = figures(linked.map(l => l.place), inDetail);
+  return `<details class="calc" ${expanded ? 'open' : ''}>
+    <summary data-places="${esc(c.places.join(' '))}"><b class="${failed ? 'tone-differs' : 'tone-verified'}">${failed ? 'Recheck' : 'Passed'}</b> · ${esc(c.check)}
+      ${warning ? '<small class="tone-differs"> · Check linked figures</small>' : ''}</summary>
+    ${trace ? `<div class="equation">${failed ? 'Written on page · does not balance' : 'Written on page'}<br><strong>${esc(trace)}</strong></div>` : ''}
+    ${failed ? `<p>${esc(c.message.startsWith(c.check + ': ') ? c.message.slice(c.check.length + 2) : c.message)}</p>` : ''}
+    ${lines || '<p>No individual figures linked to this check.</p>'}</details>`;
+}
+
 function checksBox(p) {
-  const { failed, passed } = p.checks;
-  const bad = failed.map(f => `<div class="item bad" data-places="${f.places.join(' ')}">✗ ${esc(f.message)}</div>`).join('');
-  const good = passed.length ? `<details><summary>✓ ${failed.length ? passed.length + ' more add up' : 'All ' + passed.length + ' add up'}</summary>` +
-    passed.map(c => `<div class="item" data-places="${c.places.join(' ')}">✓ ${esc(c.check)}</div>`).join('') + '</details>' : '';
-  const none = !failed.length && !passed.length ? '<div class="muted">No sums could be checked on this page.</div>' : '';
-  const why = p.explained ? `<div class="explain">${esc(p.explained)}</div>` : '';
-  const skipped = p.checks.skipped || [];
-  const untested = skipped.length ? `<details><summary>${skipped.length} skipped · input unavailable</summary>` +
-    skipped.map(check => `<div class="item">${esc(check)}</div>`).join('') + '</details>' : '';
-  return `<div class="box"><div class="btitle">Page sums</div>${bad}${good}${none}${untested}${why}</div>`;
+  const {failed, passed, skipped = []} = p.checks;
+  const flagged = [], remaining = [];
+  for (const c of passed) (needsFigureReview(c) ? flagged : remaining).push(c);
+  return `<section id="math" class="block"><h2>Page calculations</h2>
+    <p>Open a check to trace its figures. A correct sum can still include an incorrect entry.</p>
+    ${failed.map(c => calculation(c, true, true)).join('')}
+    ${flagged.length ? `<details open><summary>Passed with disputed readings or source differences (${flagged.length})</summary>
+      ${flagged.map(c => calculation(c, false)).join('')}</details>` : ''}
+    ${remaining.length ? `<details><summary>${flagged.length ? 'Other passed checks' : 'Passed checks'} (${remaining.length})</summary>
+      ${remaining.map(c => calculation(c, false)).join('')}</details>` : ''}
+    ${!failed.length && !passed.length ? '<p>No calculations checked.</p>' : ''}
+    ${skipped.length ? `<details><summary>${skipped.length} skipped · missing inputs</summary>${skipped.map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}
+    ${p.explained ? `<div class="explain">${esc(p.explained)}</div>` : ''}</section>`;
+}
+
+function comparison(s, detail = false) {
+  const group = s.places.length > 1;
+  const lines = detail && !group ? '' : figures(s.places, detail);
+  const why = [s.detail, shiftNote(s).replace(/^ · /, ''), s.status === 'estimated' && ST.estimated[1],
+    s.status === 'uncovered' && 'There is not enough evidence to compare these figures.',
+    group && 'This comparison covers several entries. Check each one separately.'].filter(Boolean);
+  return `<article class="comparison">
+    <div class="sourceName"><strong>${esc(s.name)}</strong><b class="tag tone-${s.status}">${sourceLabel(s)}</b></div>
+    <div class="amounts"><div>On page<b>${esc(val(s.page, s.unit))}</b></div>
+      <div aria-label="${esc(sourceReading(s))}">Source<b>${esc(val(s.other, s.unit))}</b></div>
+      <div>Page vs source<b class="tone-${s.status}">${esc(sourceGap(s))}</b></div></div>
+    ${why.map(text => `<p>${esc(text)}</p>`).join('')}
+    ${lines ? group ? `<details><summary>Inspect linked entries (${s.places.length})</summary>${lines}</details>` : lines : ''}
+    ${detail && s.crop && !HOSTED ? `<img class="kcrop" loading="lazy" src="${esc(s.crop)}" alt="Khata row">` : ''}
+  </article>`;
+}
+
+function sourceGroup(title, sources, open = false) {
+  if (!sources.length) return '';
+  return `<details ${open ? 'open' : ''}><summary>${title} (${sources.length})</summary>${sources.map(s => comparison(s)).join('')}</details>`;
+
 }
 
 function bankEvidence(date, ranges, sources, pages = []) {
@@ -778,29 +971,27 @@ function sourcesBox(p) {
   const evidence = bankEvidence(p.date, S.bankCoverage, S.sourceCoverage, S.index) +
     bankCreditEvidence(p.bank_credits) + cardSettlementEvidence(p.card_settlement_pairs) +
     cashFuelEvidence(p.cash_fuel) + billEvidence(p.bills);
-  const { entries: ud, found, missing, shifted: apart, candidates, uncovered, status: udSt } = HisaabModel.reconciliation(p.sources, 'udhar');
-  const udRow = !ud.length ? '' : `<div class="item st-${udSt}" data-places="${ud.map(s => s.places[0]).join(' ')}">` +
-    `<span class="ic">${ST[udSt][0]}</span> <b>Udhar against IRAS's sales</b> ${found.length} of ${ud.length} found` +
-    (apart ? `<span class="muted"> · ${apart} on the day either side</span>` : '') +
-    (missing.length ? ` · <b>not found: ${missing.map(s => val(s.page, '₹')).join(', ')}</b>` : '') +
-    (candidates ? `<span class="muted"> · ${candidates} with possible matches to review</span>` : '') +
-    (uncovered ? `<span class="muted"> · ${uncovered} with incomplete IRAS coverage</span>` : '') +
-    '<span class="muted"> · click a line for its sale</span></div>';
-  const { entries: kh, found: khFound, missing: khOff, shifted: khShifted, status: khSt } = HisaabModel.reconciliation(p.sources, 'khata');
-  const khRow = !kh.length ? '' : `<div class="item st-${khSt}" data-places="${kh.map(s => s.places[0]).join(' ')}">` +
-    `<span class="ic">${ST[khSt][0]}</span> <b>Udhar and repayments against the credit khata</b> ${khFound.length} of ${kh.length} found` +
-    (khShifted ? `<span class="muted"> · ${khShifted} on another day</span>` : '') +
-    (khOff.length ? ` · <b>differs: ${khOff.map(s => val(s.page, '₹')).join(', ')}</b>` : '') + '<span class="muted"> · click a line for its khata row</span></div>';
-  const rows = p.sources.filter(s => (s.status !== 'uncovered' || s.other != null) && s.kind !== 'udhar' && s.kind !== 'khata').map(s =>
-    `<div class="item st-${s.status}" data-places="${s.places.join(' ')}" title="${ST[s.status][1]}"><span class="ic">${ST[s.status][0]}</span> ` +
-    `<b>${esc(s.name)}</b> <span class="muted">page ${val(s.page, s.unit)} ·</span> ${sourceReading(s)}` +
-    `${s.status !== 'verified' && s.diff ? ` · <b>${diff(s.diff, s.unit)}</b>` : ''}<span class="muted">${shiftNote(s)}` +
-    `${s.detail ? ` · ${esc(s.detail)}` : ''}</span></div>`).join('');
-  const none = p.sources.filter(s => s.status === 'uncovered' && s.other == null && s.kind !== 'udhar').map(s => s.name);
-  const gap = none.length ? `<div class="item st-uncovered"><span class="ic">○</span> <span class="muted">Comparison unavailable for ${esc(none.join(', '))}</span></div>` : '';
-  const own = iras.length ? '<div class="btitle sub">IRAS’s own data</div>' + iras.map(x =>
-    `<div class="item st-${x.status}"><span class="ic">${ST[x.status][0]}</span> ${esc(x.text)}</div>`).join('') : '';
-  return `<div class="box"><div class="btitle">Other sources</div>${evidence}${rows}${udRow}${khRow}${gap}${own}${p.others.map(o => `<div class="other">${esc(o)}</div>`).join('')}</div>`;
+  const byStatus = (...states) => p.sources.filter(s => states.includes(s.status));
+  const breakdown = [['udhar', 'Udhar · IRAS sales'], ['khata', 'Credit khata']].map(([kind, title]) => {
+    const r = HisaabModel.reconciliation(p.sources, kind);
+    if (!r.entries.length) return '';
+    return `<details><summary>${title} · ${r.found.length} of ${r.entries.length} found</summary>
+      <p>${r.shifted} across dates · ${r.missing.length} differ · ${r.candidates} possible matches · ${r.uncovered} incomplete</p>
+      ${figures(r.entries.flatMap(s => s.places))}</details>`;
+  }).join('');
+  const flags = iras.filter(x => x.status !== 'verified').length;
+  return `<section class="block" id="sources"><h2>Source checks</h2>
+    <p>Higher and lower refer to the page figure. A match can include rounding.</p>
+    ${!p.sources.length ? '<p>No source comparisons supplied.</p>' : ''}
+    ${sourceGroup('Differences', byStatus('differs'), true)}
+    ${sourceGroup('Check context or estimate', byStatus('close','estimated'))}
+    ${sourceGroup('Across dates', byStatus('shifted'))}
+    ${sourceGroup('Missing evidence', byStatus('uncovered'))}
+    ${sourceGroup('Matches', byStatus('verified'))}
+    ${iras.length ? `<details ${flags ? 'open' : ''}><summary>IRAS internal checks · ${flags} to review</summary>
+      ${iras.map(x => `<p><b>${sourceLabel(x)}</b> · ${esc(x.text)}</p>`).join('')}</details>` : ''}
+    <div id="records"><h3>Supporting records</h3>${breakdown}${evidence}${p.others.map(o => `<p>${esc(o)}</p>`).join('')}</div>
+  </section>`;
 }
 
 async function showReviewHistory(date, box) {
@@ -834,17 +1025,24 @@ function renderSide() {
   if (p.in_ledgers === false) h += '<div class="newpage">🆕 New page: stored as read, not in the ledgers yet.' +
     (HOSTED ? '</div>' : ' Check it, then <button id="toLedgers">Add to ledgers</button></div>');
   const entry = S.index.find(row => row.date === p.date) || {};
-  const review = [
-    entry.failed && `${entry.failed} failed page sums · check the marked figures`,
-    entry.disputed && `${entry.disputed} OCR disputes · compare with the page photo`,
-    entry.differs && `${entry.differs} source differences · open the source rows`,
-    entry.pending && `${entry.pending} comparisons need review or more evidence · see Other sources`,
-    entry.iras_flags && `${entry.iras_flags} IRAS checks need review`,
-    entry.unreviewed && 'Page reading awaits review',
-    L.some(l => feedbackStale(p.notes.lines?.[l.place], l)) && 'Saved line review needs rechecking after a change',
-  ].filter(Boolean);
-  if (review.length) h += '<div class="box"><div class="btitle">Needs review</div>' +
-    review.map(text => `<div class="item">${esc(text)}</div>`).join('') + '</div>';
+  const disputes = L.filter(l => l.disputed.length);
+  const stale = L.filter(l => feedbackStale(p.notes.lines?.[l.place], l));
+  const failures = p.checks.failed.length;
+  const differences = p.sources.filter(s => s.status === 'differs').length;
+  const tiles = [['math', failures, failures === 1 ? 'Failed check' : 'Failed checks'],
+    ['sources', differences, differences === 1 ? 'Source difference' : 'Source differences'],
+    ['readings', disputes.length, disputes.length === 1 ? 'Reading dispute' : 'Reading disputes']];
+  h += `<nav class="counts" aria-label="Review this page">${tiles.map(([id, count, title]) =>
+    `<button data-target="${id}" class="${count ? 'alert' : ''}"><strong>${count}</strong>${title}</button>`).join('')}</nav>`;
+  if (entry.pending || entry.iras_flags) h += `<button class="pending" data-target="sources">${[
+    entry.pending && `Needs context or evidence (${entry.pending})`, entry.iras_flags && `${entry.iras_flags} IRAS flags`,
+  ].filter(Boolean).join(' · ')} ›</button>`;
+  if (entry.unreviewed) h += '<p>Page reading awaits review.</p>';
+  if (stale.length) h += `<details open><summary>Saved decisions to recheck (${stale.length})</summary>${figures(stale.map(l => l.place))}</details>`;
+  h += checksBox(p) + sourcesBox(p);
+  h += `<section class="block" id="readings"><h2>Reading disputes</h2>
+    <p>${disputes.length ? 'Choose a line to compare the different readings with the handwriting.' : 'No conflicting readings reported.'}</p>
+    ${figures(disputes.map(l => l.place))}</section>`;
   const provenance = p.provenance || {};
   const references = [
     provenance.date_written && `Date on paper ${provenance.date_written}`,
@@ -854,7 +1052,7 @@ function renderSide() {
   ].filter(Boolean);
   if (references.length) h += '<details class="box"><summary>Page source</summary>' +
     references.map(text => `<div class="item">${esc(text)}</div>`).join('') + '</details>';
-  h += checksBox(p) + sourcesBox(p) + pageNoteBox(p);
+  h += pageNoteBox(p) + '<h2 id="entries">Page entries</h2>';
   if (HOSTED) h += '<details class="box" id="reviewHistory"><summary>Review history</summary><div></div></details>';
   for (const [sec, title] of SECTIONS) {
     const ls = L.filter(l => l.section === sec && l.item !== 'header');
@@ -863,6 +1061,12 @@ function renderSide() {
       : `<div class="rows">${ls.map(rowHtml).join('')}</div>`);
   }
   $('#content').innerHTML = h;
+  $$('#content table.grid').forEach(table => {
+    const wrap = document.createElement('div');
+    wrap.className = 'tableScroll';
+    table.replaceWith(wrap);
+    wrap.append(table);
+  });
   S.order = $$('#content [data-place]').map(e => e.dataset.place);
   const historyBox = $('#reviewHistory');
   if (historyBox) historyBox.ontoggle = () => {
@@ -877,27 +1081,24 @@ function renderSide() {
 
 function renderDetail() {
   const el = $('#detail'), l = S.sel && S.by[S.sel];
-  if (!l) {
-    el.innerHTML = `<div class="dempty">Click a box on the photo or a line here to see its checks and add a note.` +
-      '<br>← → change page · ↑ ↓ move between lines · ⌘ or Ctrl + scroll (or pinch) to zoom · Esc to close</div>';
-    return;
-  }
-  const sec = (SECTIONS.find(s => s[0] === l.section) || [, l.section])[1], kind = kindOf(l);
+  if (!l) trail.length = 0;
+  el.hidden = !l;
+  $('#side').inert = !!l;
+  if (!l) { el.replaceChildren(); return; }
+  const sec = (SECTIONS.find(s => s[0] === l.section) || [, l.section])[1];
   const nt = S.page.notes.lines?.[l.place] || {}, facts = [];
-  if (l.check === 'fail') l.check_notes.forEach(m => facts.push(`<div class="bad">✗ ${esc(m)}</div>`));
-  if (l.check === 'ok') facts.push(`<div class="good">✓ Adds up: ${esc(l.check_notes.join(' · '))}</div>`);
-  for (const i of l.sources) {
-    const s = S.page.sources[i];
-    facts.push(`<div class="st-${s.status}"><span class="ic">${ST[s.status][0]}</span> ${esc(s.name)}: page ${val(s.page, s.unit)} · ` +
-      sourceReading(s) + (s.diff ? ' · ' + diff(s.diff, s.unit) : '') +
-      shiftNote(s) + (s.detail ? ` <span class="muted">(${esc(s.detail)})</span>` : '') + '</div>' +
-      (s.crop && !HOSTED ? `<img class="kcrop" loading="lazy" src="${s.crop}" alt="the khata row">` : ''));
-  }
-  if (!l.check && !l.sources.length) facts.push('<div class="muted">No page sum or other source covers this line.</div>');
+  const {failed, passed} = S.page.checks;
+  const includes = c => c.places.includes(l.place);
+  const math = [...failed.filter(includes).map(c => calculation(c, true, true, true)),
+    ...passed.filter(includes).map(c => calculation(c, false, false, true))];
+  facts.push('<h3>Linked sources</h3>', l.sources.length
+    ? l.sources.map(i => comparison(S.page.sources[i], true)).join('')
+    : '<p>No linked source. Check this figure against the photo.</p>');
+  facts.push('<h3>Page calculations</h3>', math.length ? math.join('') : '<p>No calculation linked to this entry.</p>');
   if (l.why) facts.push(`<div>📷 Settled on the photo: ${esc(l.why)}</div>`);
   if (l.fuel_by && l.fuel_by !== 'written') facts.push(`<div>⛽ ${l.fuel_shown}: ${esc(FUEL_BY[l.fuel_by])}${l.fuel_note ? ` (${esc(l.fuel_note)})` : ''}</div>`);
-  if (l.disputed.length) facts.push(`<div><span class="m words">Aa</span> The models read it differently: ` +
-    Object.entries(l.models).map(([m, v]) => `${esc(m)}: “${esc(Object.values(v).join(' / '))}”`).join(' · ') + '</div>');
+  if (l.disputed.length) facts.unshift(`<h3>Conflicting readings</h3><div>The models disagree on ${esc(l.disputed.join(', '))}.</div>` +
+    Object.entries(l.models).map(([m, v]) => `<p><strong>${esc(m)}</strong> · ${esc(Object.values(v).join(' / '))}</p>`).join(''));
   if (S.page.boxed && !l.box) facts.push('<div class="muted">⌀ Not found on the photo.</div>');
   const catBy = `<span class="muted">${l.category_by === 'rule' ? 'automatic' : CAT_BY[l.category_by]?.replace('Your category', 'your choice')}</span>`;
   const cat = !l.category ? '' : '<div class="catrow"><span>Category</span><select id="dCat">' +
@@ -907,10 +1108,31 @@ function renderDetail() {
     `${l.label_count} line${l.label_count === 1 ? '' : 's'} written “${esc(l.label_written)}”</label>` : '') +
     catBy + '</div>';
   const saved = `<span class="muted">${savedAt(nt)}</span>`;
-  el.innerHTML =`<div class="dhead"><b>${esc(sec)}${kind ? ' · ' + esc(kind) : ''}</b><span class="muted">${l.place}</span>` +
-    '<span class="spacer"></span><button id="dClose" title="Close (Esc)">×</button></div>' +
-    `<div class="dval">${esc(describe(l))}</div><div class="facts">${facts.join('')}</div>${cat}`;
-  $('#dClose').onclick = () => select(null);
+  el.innerHTML = `<div class="dhead"><button id="dClose">‹ Back</button>
+    <strong>${day(S.date)}</strong><span class="spacer"></span><button id="inspect">Zoom to entry</button></div>
+    <h3>${esc(sec)} · Line ${l.line_no}</h3><div class="dval">${esc(describe(l))}</div>
+    <div class="facts">${facts.join('')}</div><h3>Your decision</h3>${cat}`;
+  el.scrollTop = 0;
+  $('#inspect').disabled = !l.box;
+  $('#inspect').onclick = () => {
+    setZoom(Math.max(S.zoom, Math.min(3, 700 / (l.box[3] - l.box[1]))));
+    scrollToBox(l.box);
+  };
+  $('#dClose').onclick = () => {
+    const previous = trail.pop();
+    select(previous?.place || null, 'back');
+    if (previous) {
+      $$('#detail details').forEach((d, i) => { d.open = !!previous.open[i]; });
+      $('#dPaper').value = previous.paper;
+      $('#dNote').value = previous.note;
+      const active = $('#detail .seg .on');
+      if (active?.dataset.st !== previous.status) {
+        if (previous.status) $(`#detail [data-st="${previous.status}"]`).click();
+        else active?.click();
+      }
+      el.scrollTop = previous.top;
+    }
+  };
   el.insertAdjacentHTML('beforeend', `<div class="review"><div class="seg">${Object.entries(STATUS).map(([k, t]) =>
       `<button data-st="${k}" class="${nt.status === k ? 'on p-' + k : ''}">${t}</button>`).join('')}</div>` +
     `<input id="dPaper" placeholder="Paper says…" value="${esc(nt.paper || '')}">` +
@@ -988,16 +1210,24 @@ function scrollToBox([y0, x0, y1, x1]) {
     top: (y0 + y1) / 2000 * stage.offsetHeight - pane.clientHeight / 2, behavior: 'smooth' });
 }
 
+const trail = [];
 function select(place, from) {
+  if (from !== 'trace' && from !== 'back') trail.length = 0;
+  if (from === 'trace' && S.sel) {
+    trail.push({place:S.sel, top:$('#detail').scrollTop,
+      open:$$('#detail details').map(d => d.open),
+      paper:$('#dPaper').value, note:$('#dNote').value, status:$('#detail .seg .on')?.dataset.st});
+  }
   S.sel = place || null;
   $$('.sel').forEach(e => e.classList.remove('sel'));
   if (S.sel) {
     $$(`[data-place="${CSS.escape(S.sel)}"]`).forEach(e => e.classList.add('sel'));
     const l = S.by[S.sel];
     if (l?.box && from !== 'photo') scrollToBox(l.box);
-    if (from !== 'side') $(`#content [data-place="${CSS.escape(S.sel)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (from === 'key' || from === 'photo') $(`#content [data-place="${CSS.escape(S.sel)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   renderDetail();
+  if (S.sel) $('#dClose').focus({preventScroll:true});
 }
 
 function hover(places) {
@@ -1287,7 +1517,19 @@ $('#months').addEventListener('click', e => {
 $('#overlay').addEventListener('click', e => { const r = e.target.closest('rect'); if (r) select(r.dataset.place, 'photo'); });
 $('#overlay').addEventListener('mouseover', e => { const r = e.target.closest('rect'); hover(r ? [r.dataset.place] : []); });
 $('#overlay').addEventListener('mouseleave', () => hover([]));
-$('#content').addEventListener('click', e => {
+$('#detail').addEventListener('click', e => {
+  const button = e.target.closest('[data-jump]');
+  if (button && !button.disabled) select(button.dataset.jump, 'trace');
+});
+$('#side').addEventListener('click', e => {
+  const jump = e.target.closest('[data-jump]');
+  if (jump) return select(jump.dataset.jump, 'side');
+  const target = e.target.closest('[data-target]');
+  if (target) {
+    const section = document.getElementById(target.dataset.target);
+    if (section) section.scrollIntoView({block:'start'});
+    return;
+  }
   const t = e.target.closest('[data-place], [data-places]');
   if (!t || e.target.closest('summary')) return;
   if (t.dataset.place) return select(t.dataset.place, 'side');
@@ -1322,6 +1564,14 @@ document.addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') setZoom(S.zoom * 1.25);
   else if (e.key === '-') setZoom(S.zoom / 1.25);
   else if (e.key === '0') setZoom(1);
+});
+$('#marks').onclick = e => {
+  const show = e.target.getAttribute('aria-pressed') !== 'true';
+  e.target.setAttribute('aria-pressed', String(show));
+  $('#overlay').style.visibility = show ? 'visible' : 'hidden';
+};
+document.addEventListener('click', e => {
+  if (!e.target.closest('#tools') || e.target.closest('#monthsBtn,#inboxBtn,#khataBtn')) $('#tools').open = false;
 });
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
