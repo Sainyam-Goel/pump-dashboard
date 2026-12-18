@@ -240,7 +240,7 @@ svg:not(#overlay){width:18px;height:18px;flex:none;stroke:currentColor;stroke-wi
 .logo svg:not(#overlay){width:24px;height:24px}
 .dateNav{gap:2px}
 .dateNav button{border:0}
-#pick{background:var(--paper);width:155px;min-width:0;border:0;font-weight:600}
+#pick{background:var(--paper);width:auto;max-width:min(32vw,290px);min-width:0;border:0;font-weight:600;field-sizing:content}
 .rail{flex:1;justify-content:end}
 #tools{margin:0;position:static}
 #tools>summary{font-weight:550;color:var(--ink);padding:7px}
@@ -250,11 +250,22 @@ header #saveState{color:var(--pine);position:absolute;top:100%;right:12px;z-inde
 #flag{background:#fff5e6;color:#884804;border-color:#f2dbb7}
 #flag.clear{background:var(--paper);color:var(--pine);border-color:var(--line)}
 #flag,#all,footer button,#filter button,.controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:550;border-radius:9px;padding:7px 11px}
-main{grid-template-columns:minmax(0,1fr) clamp(425px,39%,640px)}
-.scan{grid-template-rows:auto minmax(0,1fr) auto;background:#e8edea}
-.controls,.key{padding:8px 18px;background:#f7f9f8;font-size:13px}
+main{--photo:36%;--bar:14px;--side:calc(50% - 430px);grid-template-columns:var(--photo) var(--bar) minmax(0,1fr)}
+main.noPhoto{--bar:30px}
+main.noPhoto .scan{visibility:hidden;overflow:hidden}
+#split{grid-area:1/2;position:relative;z-index:3;display:grid;place-items:center;background:#f7f9f8;border:solid var(--line);border-width:0 1px;cursor:col-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+#split:before{content:'';position:absolute;inset:0 -5px}
+#split:after{content:'';width:4px;height:46px;border-radius:4px;background:#9db3aa}
+#split:is(:hover,:focus-visible){background:#def3eb}
+#split:focus-visible{outline:3px solid #168a92;outline-offset:-3px}
+#split span{display:none;font-size:13px;font-weight:600;color:var(--pine);writing-mode:vertical-rl}
+main.noPhoto #split{cursor:pointer;background:#e6f2ec}
+main.noPhoto #split span{display:block}
+main.noPhoto #split:after{display:none}
+.scan{grid-area:1/1;grid-template-rows:auto minmax(0,1fr) auto;background:#e8edea}
+.controls,.key{padding:8px 18px;background:#f7f9f8;font-size:13px;flex-wrap:wrap}
 .controls button{border-color:transparent;background:transparent}
-.key{display:flex;align-items:center;justify-content:center;gap:17px}
+.key{display:flex;align-items:center;justify-content:center;gap:2px 17px}
 .key span:before{content:'';display:inline-block;border:2px solid currentColor;border-radius:3px;height:8px;width:8px;margin-right:5px}
 #photoPane{padding:15px;overscroll-behavior:contain}
 #stage{box-shadow:0 3px 15px #183b3024}
@@ -263,10 +274,10 @@ main{grid-template-columns:minmax(0,1fr) clamp(425px,39%,640px)}
 #overlay rect.warn{stroke:#bd740f;fill:#ffab1817}
 #overlay rect.bad{stroke:#b43324;fill:#b433241f}
 #overlay rect.wait,#overlay rect.written{stroke:#657888;fill:#7183960c}
-#overlay rect.sel,#overlay rect.hot{stroke-width:5;fill:#206c642b}
+#overlay rect.sel,#overlay rect.hot{stroke-width:2.5;fill:#206c642b}
 #overlay rect.sel{filter:drop-shadow(0 0 2px white)}
-.reviewPane{min-height:0;position:relative;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
-#detail{grid-area:2/1;padding:24px clamp(18px,2.2vw,40px);overflow-wrap:anywhere}
+.reviewPane{grid-area:1/3;min-height:0;position:relative;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#detail{grid-area:2/1;padding:24px max(clamp(18px,2.2vw,40px),var(--side));overflow-wrap:anywhere}
 #side{grid-area:1/1/4;z-index:0;display:block}
 #side.onTop,#side:not([inert]){z-index:4}
 #pageMessage{grid-area:1/1;z-index:5;background:white}
@@ -297,22 +308,29 @@ main{grid-template-columns:minmax(0,1fr) clamp(425px,39%,640px)}
 .signal{font-weight:600;gap:5px}
 .entryRow.current,#filter [aria-pressed=true]{background:#e8f4ee;color:var(--pine);border-radius:8px}
 .finding .muted{margin-top:4px}
-footer{position:relative;background:white;grid-area:3/1;z-index:2;border-top:1px solid var(--line);padding:13px 20px}
+footer{position:relative;background:white;grid-area:3/1;z-index:2;border-top:1px solid var(--line);padding:13px max(20px,var(--side))}
 footer button{min-height:42px}
 #seq{border:0}
 #forward{background:var(--pine);color:white;min-width:98px}
 #filter{display:flex;gap:4px;flex-wrap:wrap}
 #filter button{font-size:13px;flex:auto}
-.tabs{display:block;padding:10px 14px}
+.tabs{display:block;padding:10px max(14px,var(--side))}
 .tabs .between{margin-bottom:8px}
+#closeList{flex:none;min-width:40px}
 #detail details{margin-top:15px}
 #detail summary{font-weight:600}
-#queue{padding:0 18px}
+#queue{padding:0 max(18px,var(--side))}
+#content{padding-inline:max(14px,var(--side))}
 #detail .review{font-size:14px}
 button:disabled{opacity:.45;cursor:default}
 [hidden]{display:none!important}
 @media(max-width:900px){
- main{grid-template-columns:100%;grid-template-rows:39% minmax(0,1fr)}
+ main{--photo:39%;--bar:16px;grid-template-columns:100%;grid-template-rows:var(--photo) var(--bar) minmax(0,1fr)}
+ #split{grid-area:2/1;border-width:1px 0;cursor:row-resize}
+ #split:before{inset:-8px 0}
+ #split:after{width:46px;height:4px}
+ #split span{writing-mode:horizontal-tb}
+ .reviewPane{grid-area:3/1}
  header{gap:3px;padding:8px}
  .brand small,.key,#all{display:none}
  .scan{grid-template-rows:auto minmax(0,1fr)}
@@ -320,6 +338,7 @@ button:disabled{opacity:.45;cursor:default}
  #detail{padding:17px}
  .controls{padding:4px 10px}
  .controls button{padding:4px 7px}
+ #zoomOut,#zoomIn{min-width:36px}
  footer{padding:9px 14px max(9px,env(safe-area-inset-bottom))}
  #detail h1{margin:10px 0 5px}
  #detail .note{margin:9px 0;font-size:14px}
@@ -332,8 +351,8 @@ button:disabled{opacity:.45;cursor:default}
  .brand{font-size:16px;gap:4px;margin:0}
  .logo{width:25px;height:26px;border-radius:7px}
  .logo svg:not(#overlay){width:17px}
- header #prev,header #next{min-width:22px;width:23px;padding:0}
- #pick{width:101px;font-size:13px;padding:3px}
+ header #prev,header #next{min-width:32px;width:32px;padding:0}
+ #pick{width:101px;max-width:none;font-size:13px;padding:3px}
  .rail{gap:3px}
  #flag{padding:5px;font-size:13px}
  #flag span{display:none}
@@ -347,7 +366,7 @@ button:disabled{opacity:.45;cursor:default}
  .tabs{padding:8px}
  #filter button{padding:6px}
 }
-@media(max-width:374px){.logo{display:none}#pick{width:91px}.controls{font-size:12px}.controls button{padding:3px}}
+@media(max-width:374px){.logo{display:none}.controls{font-size:12px}.controls button{padding:3px}}
 </style>
 </head>
 <body>
@@ -382,6 +401,7 @@ button:disabled{opacity:.45;cursor:default}
   <div id="photoPane"><div id="photoMessage" class="muted" role="status"></div><div id="stage"><img id="photo" alt="Page photo"><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
   <div class="key"><span class="ok">Checked</span><span class="warn">Review</span><span class="bad">Mismatch</span><span class="wait">Pending</span></div>
   </div>
+  <div id="split" role="separator" tabindex="0" aria-label="Photo size" aria-controls="photoPane" aria-valuemin="0" aria-valuemax="65"><span>Photo</span></div>
   <div class="reviewPane">
     <div id="pageMessage" role="status"></div>
     <aside id="side">
@@ -434,12 +454,13 @@ const HisaabModel = (() => {
 
   function monthlyTotals(rows) {
     const keys = ['phonepe', 'card', 'deposits', 'sales', 'hsd_litres', 'ms_litres'];
-    const total = { pages: 0, flagged: 0, failed: 0, testing_off: 0, unmatched: 0, first_flagged: null,
+    const total = { pages: 0, flagged: 0, to_review: 0, failed: 0, testing_off: 0, unmatched: 0, first_flagged: null,
       review: { ok: 0, differs: 0, to_check: 0 }, vinay: { page: 0, hdfc: 0, days: 0 }, iras: { days: 0, estimated: 0 },
       udhar: { lines: 0, off: 0, pending: 0 }, khata: { lines: 0, off: 0, pending: 0 },
       sums: Object.fromEntries(keys.map(k => [k, { page: 0, diff: 0, days: 0, off: 0 }])) };
     for (const m of rows) {
       for (const k of ['pages', 'flagged', 'failed', 'testing_off', 'unmatched']) total[k] += m[k];
+      total.to_review += m.to_review || 0;
       for (const k in total.review) total.review[k] += m.review[k];
       for (const k in total.vinay) total.vinay[k] += m.vinay[k];
       for (const k in total.iras) total.iras[k] += m.iras?.[k] || 0;
@@ -682,10 +703,16 @@ function showPhoto(d) {
     message.textContent = '';
     const l = S.by[S.sel];
     if (l?.previous) drawSnips(l);
-    if (l?.box && S.origin) scrollToBox(l.box);
+    if (l?.box && (S.origin || isIssue(l))) scrollToBox(l.box);
   };
-  const unavailable = () => { if (S.date === d) message.textContent = 'Photo unavailable. The transcribed page is still shown.'; };
+  const unavailable = () => {
+    if (S.date !== d) return;
+    message.textContent = 'Photo unavailable. The transcribed page is still shown.';
+    S.photoFailed = true;
+    if (S.by[S.sel]?.previous) drawSnips(S.by[S.sel]);
+  };
   photo.onerror = unavailable;
+  S.photoFailed = false;
   message.textContent = 'Loading photo…';
   if (!HOSTED) return void (photo.src = '/photo/' + d + '.jpg');
   DB.storage.from(BUCKET).download(`photos/${d}.jpg`).then(({ data }) => {
@@ -725,9 +752,9 @@ function remembered() {
 }
 
 function optLabel(p) {
-  const labels = [day(p.date), p.attention && p.attention+' to review', p.new && 'New', p.failed && p.failed + ' failed', p.differs && p.differs + (p.differs === 1 ? ' difference' : ' differences'),
-    p.disputed && p.disputed + ' disputed', p.notes && p.notes + (p.notes === 1 ? ' note' : ' notes'),
-    (p.pending || p.iras_flags || p.unreviewed) && 'Review', !p.boxed && 'No boxes'];
+  const items = (p.attention || 0) + (p.failed || 0) + (p.differs || 0);  // as the Review button counts them
+  const labels = [day(p.date), items ? items + ' to review' : p.disputed && 'Review',
+    p.new && 'New', p.notes && p.notes + (p.notes === 1 ? ' note' : ' notes'), !p.boxed && 'No boxes'];
   return labels.filter(Boolean).join(' · ');
 }
 
@@ -747,7 +774,7 @@ async function loadIndex() {
   S.sourceCoverage = j.source_coverage;
   fillPicker();
   const fy = j.pages.filter(p => p.date >= FY_START), unboxed = j.pages.filter(p => !p.boxed).length;
-  $('#snap').textContent = `${fy.filter(p => p.failed || p.differs).length} of ${fy.length} pages with differences since 1 Apr` +
+  $('#snap').textContent = `${fy.filter(p => p.failed || p.differs || p.mismatches).length} of ${fy.length} pages with a mismatch since 1 Apr` +
     `${unboxed ? ` · ${unboxed} without boxes` : ''} · data from ${j.pulled.replace('T', ' ')}`;
 }
 
@@ -1112,7 +1139,10 @@ function resultPlaces(check, by) {
   if (check.check === 'missing') return check.places;
   if (check.check.includes('today - yesterday')) return lines.filter(l => l.item === 'diff').map(l => l.place);
   if (check.check.includes('₹3 daily')) return lines.filter(l => l.item === 'amount').map(l => l.place);
-  if (check.check.includes('deducted =')) return lines.filter(l=>l.section==='cash_flow').map(l=>l.place);
+  if (check.check.includes('deducted =')) {
+    const cash = lines.filter(l=>l.section==='cash_flow');
+    return (cash.length ? cash : lines.slice(0,1)).map(l=>l.place);  // nothing deducted: the total itself is marked
+  }
   if (check.check.includes('amount in cash flow') || check.check.includes('yesterday =') ||
       check.check.startsWith('opening cash =')) return [];
   return lines.length ? [lines[0].place] : [];
@@ -1132,13 +1162,15 @@ function prepareReview(p) {
     }
   }
   for (const l of p.lines) {
-    const direct = l.sources.map(i=>p.sources[i]).filter(s=>s.places.length===1);
+    const direct = l.sources.map(i=>p.sources[i])  // a group can't verify one entry; one that differs marks its first
+      .filter(s=>s.places.length===1 || s.status==='differs' && s.places[0]===l.place);
     const prev = l.previous, current = l.section==='meter' ? l.reading : l.amount;
     const opening = (l.item==='yesterday' && l.line_no===2) || l.item==='opening_cash';
     const checks = l.evidence || [];
     let states = checks.map(e=>e.status);
     if (opening) {
-      states = [prev?.value == null || current == null ? 'wait' : current === prev.value ? 'ok' : 'bad'];
+      states = [prev?.value == null || current == null ? 'wait' : current === prev.value ? 'ok' :
+        states.includes('written') ? 'written' : 'bad'];  // written: the same old cash difference as the day before
     } else if (!checks.length && !['meter','sales','udhar'].includes(l.section)) {
       states = direct.map(s=>({verified:'ok',differs:'bad',uncovered:'wait'})[s.status] || 'warn');
     }
@@ -1204,7 +1236,7 @@ function clip(l,previous) {
   const date=previous?l.previous.date:S.date;
   const label=previous?(l.previous.physical?'Count':'Closing'):'Opening';
   return `<button class="clip" data-photo="${previous?'previous':'current'}">
-    <div class="snip">Photo unavailable</div><span><small>${day(date)} · ${label}</small>
+    <div class="snip">Loading photo…</div><span><small>${day(date)} · ${label}</small>
     <strong>${val(v,l.section==='meter'?'L':'₹')}</strong></span></button>`;
 }
 
@@ -1213,8 +1245,9 @@ let previousPhoto;
 function drawSnips(l) {
   for(const button of $$('#detail [data-photo]')){
     const prev=button.dataset.photo==='previous', box=prev?l.previous.box:l.box;
-    if(!box)continue;
     const target=button.querySelector('.snip');
+    if(!box){target.textContent='Not marked on the photo';continue;}
+    const failed=()=>{target.textContent='Photo unavailable'};
     const paint=(src,img=$('#photo'))=>{
       if(!src || !target.isConnected)return;
       const [y,x,b,r]=box;
@@ -1226,6 +1259,7 @@ function drawSnips(l) {
     };
     if (!prev) {
       if ($('#photo').naturalWidth) paint($('#photo').src);
+      else if (S.photoFailed) failed();
       continue;
     }
     const date=l.previous.date;
@@ -1237,9 +1271,10 @@ function drawSnips(l) {
       previousPhoto={date,url};
     }
     previousPhoto.url.then(src=>{
-      if(!src||!target.isConnected)return;
+      if(!src)return failed();
       const img=new Image();
       img.onload=()=>paint(src,img);
+      img.onerror=failed;
       img.src=src;
     });
   }
@@ -1250,10 +1285,10 @@ function entryDetails(l) {
   const compare=previous && previous.value!=null && (l.reading??l.amount)!=null;
   const parts=[];
   if(compare){
-    const gap=(l.reading??l.amount)-previous.value;
+    const gap=(l.reading??l.amount)-previous.value, carried=gap && l.verdict==='written', state=!gap?'ok':carried?'wait':'bad';
     parts.push(`<div class="between cap"><b>Compare handwriting</b><small>Tap to open</small></div>
       <div class="crops">${clip(l,true)}${clip(l,false)}</div>
-      <div class="verdict ${gap?'bad':'ok'}">${icon(gap?'bad':'ok')}${val(Math.abs(gap),l.section==='meter'?'L':'₹')} ${gap?(gap>0?'higher':'lower'):'difference'}</div>`);
+      <div class="verdict ${state}">${icon(state)}${val(Math.abs(gap),l.section==='meter'?'L':'₹')} ${gap?(gap>0?'higher':'lower'):'difference'}${carried?', the same as the day before':''}</div>`);
   }
   const checks=(l.evidence||[]).filter(e=>!compare||l.item!=='opening_cash');
   if(checks.length)parts.push('<h3>Verification</h3>'+checks.map(evidenceRow).join(''));
@@ -1288,10 +1323,14 @@ function entryDetails(l) {
   return parts.join('');
 }
 
+function firstEntry() {  // a day opens on its first problem, or on its first number when there is none
+  return S.order.find(k => isIssue(S.by[k])) || S.order[0] || null;
+}
+
 function renderSide() {
   if (S.fresh) {
     trail.length=0;
-    if(!S.by[S.sel]) S.sel=S.order[0]||null;
+    if(!S.by[S.sel]) S.sel=firstEntry();
     S.fresh=false;
   }
   renderQueue();
@@ -1375,6 +1414,7 @@ function renderDetail() {
   if(l.previous)drawSnips(l);
   $('#inspect').disabled=!l.box;
   $('#inspect').onclick=()=>{
+    if(photoSize.shut)togglePhoto();
     if($('#marks').getAttribute('aria-pressed')==='false')$('#marks').click();
     setZoom(S.zoom>1?1:Math.min(4,520/(l.box[3]-l.box[1])));
     scrollToBox(l.box);
@@ -1526,6 +1566,38 @@ function fitPage() {
   pane.scrollTo(0, 0);
 }
 
+// The photo slides. Drag the bar beside it, or click the bar to hide and show it. Wide and narrow screens keep their own size.
+const photoArea = $('main'), split = $('#split'), narrow = matchMedia('(max-width:900px)');
+const photoSize = { wide: 36, tall: 39, shut: false };
+try { Object.assign(photoSize, JSON.parse(localStorage.getItem('hisaab_photo'))); } catch {}
+
+function layPhoto() {
+  const size = photoSize.shut ? 0 : photoSize[narrow.matches ? 'tall' : 'wide'];
+  photoArea.style.setProperty('--photo', size + '%');
+  photoArea.classList.toggle('noPhoto', photoSize.shut);
+  split.setAttribute('aria-orientation', narrow.matches ? 'horizontal' : 'vertical');
+  split.setAttribute('aria-valuenow', size);
+  split.title = photoSize.shut ? 'Show the photo' : 'Drag to resize the photo, click to hide it';
+}
+
+function resizePhoto(percent) {
+  photoSize.shut = percent < 10;
+  if (!photoSize.shut) photoSize[narrow.matches ? 'tall' : 'wide'] = Math.round(Math.min(65, Math.max(18, percent)));
+  layPhoto();
+}
+
+function keepPhoto() {
+  try { localStorage.setItem('hisaab_photo', JSON.stringify(photoSize)); } catch {}
+  const l = S.by[S.sel];
+  if (l?.box) scrollToBox(l.box);
+}
+
+function togglePhoto() {
+  photoSize.shut = !photoSize.shut;
+  layPhoto();
+  keepPhoto();
+}
+
 function step(dir) {
   const list = S.index.filter(shown);
   const next = list[list.findIndex(p => p.date === S.date) + dir];
@@ -1552,9 +1624,10 @@ async function showMonths() {
   const creditCell = count => !count?.lines ? '<td class="muted">–</td>' :
     `<td class="${count.off?'warn':count.pending?'muted':'okc'}" title="${count.lines} entries">${count.off}` +
     (count.pending ? `<div class="sub">${count.pending} pending</div>` : '') + '</td>';
+  const toReview = m => !m.to_review ? '' : `<div class="sub">${m.first_review ? `<a href="#" data-go="${m.first_review}" title="Open the first page to look at">${m.to_review} to review</a>` : `${m.to_review} to review`}</div>`;
   const cells = m => `<td>${m.pages}</td><td class="${m.flagged ? 'bad' : 'okc'}">` +
-    (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first flagged page">${m.flagged} ❌</a>` : m.flagged ? `${m.flagged} ❌` : '0') +
-    `</td><td class="${m.failed ? 'bad' : 'okc'}">${m.failed}</td><td>${review(m.review)}</td>` +
+    (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first page with a mismatch">${m.flagged} ❌</a>` : m.flagged ? `${m.flagged} ❌` : '0') +
+    toReview(m) + `</td><td class="${m.failed ? 'bad' : 'okc'}">${m.failed}</td><td>${review(m.review)}</td>` +
     sumCell(m.sums.phonepe, m.pages, '₹', 100, true) + sumCell(m.sums.card, m.pages, '₹', 100, true) + sumCell(m.sums.deposits, m.pages, '₹', 100, true) + vinay(m.vinay, m.pages) +
     `<td class="${m.unmatched ? 'warn' : 'muted'}" title="Udhar parties' bank and co-op receipts written on no page">${m.unmatched ? inr(m.unmatched) : '–'}</td>` +
     sumCell(m.sums.sales, m.pages, '₹', null, true) + sumCell(m.sums.hsd_litres, m.pages, 'L', null, true) + sumCell(m.sums.ms_litres, m.pages, 'L', null, true) +
@@ -1564,7 +1637,7 @@ async function showMonths() {
   $('#months').innerHTML = `<div class="mhead"><h2>Month summary</h2><span class="muted">${rows.length ? monthName(rows[0].month) + ' – ' +
     monthName(rows[rows.length - 1].month) : ''} · each figure is the page minus the other side</span><span class="spacer"></span>` +
     '<button id="monthsClose" title="Close (Esc)">×</button></div><div class="mtable"><table class="months"><thead><tr><th>Month</th><th>Pages</th>' +
-    '<th>Flagged</th><th>Sums ✗</th><th title="Your marks: OK on paper / Differs / To check">Your review</th><th>PhonePe</th><th>Card</th>' +
+    '<th title="Days with a figure that doesn’t match. Days with only something to look at are counted below.">Mismatch days</th><th>Sums ✗</th><th title="Your marks: OK on paper / Differs / To check">Your review</th><th>PhonePe</th><th>Card</th>' +
     '<th>Co-op deposits</th><th>Vinay Gas</th><th>Receipts on no page</th><th>Sales vs IRAS</th><th>HSD litres</th><th>MS litres</th>' +
     '<th>Testing days to check</th><th title="Days whose IRAS data isn’t whole (sales estimated from the meters, records short of the FCC’s count) or carries a dispenser warning">IRAS days flagged</th><th>Udhar · IRAS to check</th><th>Khata to check</th></tr></thead><tbody>' +
     rows.map(m => `<tr><th><a href="#" data-go="${m.first}" title="Open the month's first page">${monthName(m.month)}</a></th>${cells(m)}</tr>`).join('') +
@@ -1577,7 +1650,7 @@ async function showMonths() {
     'counts the pages whose IRAS data has a gap (hover for the sales estimated from the meters), falls short of the FCC’s own count, or ' +
     'carries a dispenser warning. Udhar not found counts the udhar entries with no dispenser sale (or run of sales on one ' +
     'nozzle) of their amount or litres on their day or the day either side. Click a month to open ' +
-    'its first page, or the flagged count to open its first ❌ page.</p>';
+    'its first page, or a count under Mismatch days to open the first such page.</p>';
   $('#monthsClose').onclick = () => { $('#months').hidden = true; };
   $('#months').hidden = false;
 }
@@ -1873,6 +1946,35 @@ $('#marks').onclick = e => {
 document.addEventListener('click', e => {
   if (!e.target.closest('#tools') || e.target.closest('#monthsBtn,#inboxBtn,#khataBtn')) $('#tools').open = false;
 });
+split.onpointerdown = down => {
+  if (down.button) return;
+  split.setPointerCapture(down.pointerId);
+  const box = photoArea.getBoundingClientRect(), before = { ...photoSize };
+  let moved = false;
+  const stop = () => { split.onpointermove = split.onpointerup = split.onpointercancel = null; };
+  split.onpointermove = e => {
+    moved ||= Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4;
+    if (moved) resizePhoto(100 * (narrow.matches ? (e.clientY - box.top) / box.height : (e.clientX - box.left) / box.width));
+  };
+  split.onpointerup = () => {
+    stop();
+    if (!moved) return togglePhoto();
+    if (photoSize.shut) Object.assign(photoSize, before, { shut: true });  // dragged shut, it reopens at the size it had
+    keepPhoto();
+  };
+  split.onpointercancel = () => { stop(); keepPhoto(); };
+};
+split.onkeydown = e => {
+  const move = { ArrowLeft: -4, ArrowUp: -4, ArrowRight: 4, ArrowDown: 4 }[e.key];
+  if (!move && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  e.stopPropagation();  // elsewhere the arrows change the day and the entry
+  if (!move || photoSize.shut) return togglePhoto();
+  resizePhoto(photoSize[narrow.matches ? 'tall' : 'wide'] + move);
+  keepPhoto();
+};
+narrow.onchange = layPhoto;
+layPhoto();
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 $('#pick').onchange = e => openPage(e.target.value);
