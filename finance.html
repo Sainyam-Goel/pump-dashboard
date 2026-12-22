@@ -368,8 +368,9 @@ async function loadCategoryChoices() {
 }
 
 async function loadReport(lo, hi, monthly = false) {
-  const report = await rpc('finance_report', {lo, hi, monthly});
-  return financeModel.readReport(report, lo, hi);
+  const [report, adjustments] = await Promise.all([rpc('finance_report', {lo, hi, monthly}),
+    monthly ? rpc('profit_adjustments', {lo}).catch(err => { console.warn('profit adjustments not available:', err); return null; }) : null]);
+  return {...financeModel.readReport(report, lo, hi), adjustments};
 }
 
 // Preserve every date on explicit historical exports without exceeding the RPC limit.
@@ -581,11 +582,21 @@ function renderReview(a, end) {
     '<details><summary>Review flagged dates</summary>'+links.join('')+'</details>' : links.join(''));
 }
 
+// Family cars are filled at the pump and written as kharcha; the owner's own categories pick them out.
+function monthProfit(a, rows) {
+  if (!a.adjustments) return null;
+  const end = a.facts.at(-1).date;
+  const family = financeModel.expenseSummary(rows, kharchaCats, end.slice(0,8)+'01', end).bins.find(b => b.bin === 'Family Car Fuel');
+  return financeModel.monthProfit(a, end, family ? family.total : 0);
+}
+
 function renderSummary(a) {
   const e=a.estimate, shown=e.net??e.beforeKharcha;
   const note=e.net!=null?`${daysCounted(e, a)}${e.beforeKharchaDays?` &bull; ${e.beforeKharchaDays} more before kharcha`:''}`:
     e.beforeKharcha!=null?`${e.beforeKharchaDays} of ${a.requestedDays} days, no kharcha recorded`:
     `Not available &mdash; ${a.missing[0]?.reason||'no sales'}`;
+  const month = monthProfit(a, expenses);
+  const full = month?.profit ?? null;
   const el = document.getElementById('summaryCards');
   el.innerHTML = `
     <div class="card glow-card" style="--glow-color: var(--glow-diesel)">
@@ -602,9 +613,9 @@ function renderSummary(a) {
     </div>
     <div class="card glow-card" style="--glow-color: var(--glow-green)">
       <div class="card-icon">&#x1F4C8;</div>
-      <div class="card-title">${e.net==null && e.beforeKharcha!=null?'Before Kharcha':'Operating Estimate'}</div>
-      <div class="stat-pair"><div class="card-value ${shown >= 0 ? 'text-green' : 'text-red'}">${fmtR(shown)}</div></div>
-      <div class="card-sub">IST calendar day. ${note}${a.valuation?' · Provisional stock valuation ('+a.valuation+')':''}</div>
+      <div class="card-title">${full!=null?'Month Profit Estimate':e.net==null && e.beforeKharcha!=null?'Before Kharcha':'Operating Estimate'}</div>
+      <div class="stat-pair"><div class="card-value ${(full??shown) >= 0 ? 'text-green' : 'text-red'}">${fmtR(full??shown)}</div></div>
+      <div class="card-sub">${full!=null?`${fmtR(e.net)} before fuel loss, co-op interest and discounts. `:''}IST calendar day. ${note}${a.valuation?' · Provisional stock valuation ('+a.valuation+')':''}</div>
     </div>`;
 }
 
@@ -633,9 +644,31 @@ function renderPnl(a) {
   if (e.beforeKharchaDays) html += `<div class="ledger-row"><span class="label">Before kharcha &mdash; ${e.beforeKharchaDays} day${e.beforeKharchaDays>1?'s':''} with no kharcha recorded</span><span class="amt">${fmtR(e.beforeKharcha)}</span></div>`;
   if (e.marginShare) html += `<div class="ledger-row"><span class="label">incl. YVR464 dealer margin, shared by litres</span><span class="amt text-green">+${fmtR(e.marginShare)}</span></div>`;
   html += `<div class="card-sub">Counted days only: sales &minus; fuel cost${a.stockGain ? ' &plusmn; fuel in the tanks revalued at price changes' : ''} &minus; IOCL, card and PhonePe fees${period==='month'?' + YVR464 dealer margin':''} &minus; kharcha.${period==='month'?'':' YVR464 is booked to whole months.'}</div>`;
+  html += monthProfitRows(a);
   if (notCounted.length) html += `<div class="warn">Not counted: ${notCounted.slice(0,8).map(day=>`${fmtDate(day.date)} (${day.reason})`).join(' &middot; ')}${notCounted.length>8?` &middot; +${notCounted.length-8} more`:''}</div>`;
 
   el.innerHTML = html;
+}
+
+function monthProfitRows(a) {
+  const m = monthProfit(a, expenses);
+  if (!m) return period==='month' ? '<div class="warn">Fuel loss, co-op interest and discounts could not be loaded, so they are not in this estimate.</div>' : '';
+  const row = (label, amount, sub) => `<div class="ledger-row"><span class="label" style="text-align:left">${label}${sub ? `<div class="card-sub">${sub}</div>` : ''}</span>${amount}</div>`;
+  const cost = v => `<span class="amt ${v>0?'text-red':'text-green'}" style="white-space:nowrap">${v>0?'&minus;':'+'}${fmtR(Math.abs(v))}</span>`;
+  const unknown = '<span class="amt text-muted">not known yet</span>';
+  let html = '<div class="bin-header">Costs outside the operating estimate</div>';
+  html += row(m.fuelLoss<0 ? 'Fuel gain' : 'Fuel loss', m.fuelLoss==null ? unknown : cost(m.fuelLoss), m.litres
+    ? `MS ${fmtL(m.litres.MS)} &bull; HSD ${fmtL(m.litres.HSD)}. Tank at the start + invoiced &minus; sold &minus; tank at the end, at cost. The gauges can be off by a few hundred litres.`
+    : 'Needs the tank gauges on the 1st of this month and of the next, and every day\u2019s sales.');
+  html += row('Co-op interest', m.interest==null ? unknown : m.interest ? cost(m.interest) : '<span class="amt">none</span>',
+    m.interest==null ? `The co-op statement is loaded up to ${fmtDate(m.interestThrough)}.` : 'Interest/Charges on the co-op statement');
+  if (m.discounts) html += row('Discounts given on udhar bills', cost(m.discounts));
+  if (m.smallSales) html += row('Oil and additive sales', `<span class="amt text-green" style="white-space:nowrap">+${fmtR(m.smallSales)}</span>`, 'From the hisaab pages. What the stock cost is not recorded, so all of it counts here.');
+  html += `<div class="ledger-row total pnl-net ${(m.profit??0) >= 0 ? 'positive' : 'negative'}"><span class="label">Month profit estimate &mdash; ${daysCounted(a.estimate, a)}</span><span class="amt">${m.profit==null ? 'not known yet' : fmtR(m.profit)}</span></div>`;
+  if (m.familyFuel) html += row('Family car fuel, already inside kharcha', `<span class="amt">${fmtR(m.familyFuel)}</span>`,
+    m.beforeFamily==null ? '' : `Without it the pump made ${fmtR(m.beforeFamily)}.`);
+  if (a.otherOut) html += row('Other cash out on the pages, not counted as a cost', `<span class="amt">${fmtR(a.otherOut)}</span>`, 'Bank transfers and one-off payments. See the hisaab pages.');
+  return html;
 }
 
 function renderCashFlow(a) {
@@ -889,8 +922,9 @@ function periodDates() {
 
 // P&L section — 2 fixed columns. Labels never start with +/-/= so Excel
 // doesn't try to parse them as formulas.
-function pnlRows(a) {
+function pnlRows(a, expenses) {
   const {gross,net}=financeModel.pnlEstimate(a);
+  const m = monthProfit(a, expenses), known = v => v==null ? 'not known yet' : money(v);
   return [
     ['CALENDAR-DAY OPERATING ESTIMATE'],
     ['Reporting basis','IST midnight-to-midnight; transaction-price cost estimate'],
@@ -911,6 +945,9 @@ function pnlRows(a) {
     ['IOCL Fees & Interest', money(a.ioclFees)],
     ['Card & PhonePe Fees', money(a.digitalFees)],
     ['Operating estimate (complete + meter-estimated days)',net==null?'':money(net)],
+    ...(m ? [['Fuel loss',known(m.fuelLoss)],['Co-op interest',known(m.interest)],['Discounts given on udhar bills',money(m.discounts)],
+      ['Oil and additive sales',money(m.smallSales)],['Month profit estimate',known(m.profit)],
+      ['Family car fuel (inside kharcha)',money(m.familyFuel)]] : []),
     ['Before-kharcha days',a.estimate.beforeKharchaDays],
     ['Before-kharcha estimate',a.estimate.beforeKharcha==null?'':money(a.estimate.beforeKharcha)],
   ];
@@ -1025,7 +1062,7 @@ async function exportCsv() {
         ['Bansiwala Filling Station - Finance Export'],
         ['Period', start + ' to ' + end + ' (' + selectedPeriod + ' view)'],
         [''],
-        ...pnlRows(a),
+        ...pnlRows(a, detail.expenses),
         [''],
         ...cashFlowRows(a),
         [''],

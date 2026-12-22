@@ -363,6 +363,18 @@ export function pnlEstimate(a) {
   return {gross:a.gross,net:a.estimate.net};
 }
 
+// The month's costs that the operating estimate leaves out (sql/20261222120000_profit_adjustments.sql). The final figure
+// is shown only when each cost is known: a month still open, or a statement not loaded yet, has none.
+export function monthProfit(a, end, familyFuel = 0) {
+  const x = a.adjustments;
+  const net = a.estimate.net, smallSales = a.other ? 0 : x.smallSales;  // lube sales, when entered, already hold these
+  const interest = x.coopThrough >= end ? x.coopInterest : null;
+  const known = net != null && !a.estimate.beforeKharchaDays && x.fuelLoss != null && interest != null;
+  const profit = known ? net - x.fuelLoss - interest - x.discounts + smallSales : null;
+  return {fuelLoss:x.fuelLoss, litres:x.fuelLossLitres, interest, interestThrough:x.coopThrough, discounts:x.discounts,
+    smallSales, familyFuel, profit, beforeFamily:known && familyFuel ? profit + familyFuel : null};
+}
+
 export function cashContinuity(a) {
   return {expected:a.expected,gap:a.cashGap,cashInHand:a.cashInHand,needsReview:Math.abs(a.cashGap)>2};
 }

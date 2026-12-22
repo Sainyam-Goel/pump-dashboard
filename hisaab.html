@@ -1,420 +1,264 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hisaab Pages</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Hisaab</title>
 <style>
 :root {
-  --bg: #eceef1; --panel: #fff; --ink: #1f2328; --muted: #6a737d; --line: #dde1e6; --soft: #f6f8fa;
-  --blue: #1a73e8; --red: #d93025; --orange: #e8710a; --green: #188038; --amber: #a86b00; --sel: #7c3aed;
+  --bg:#eef1f4; --sheet:#fff; --line:#dde2e8; --ink:#17212b; --soft:#56636f; --press:#f3f6f9;
+  --accent:#1c5d99; --accent-bg:#e6f0f9; --ok:#177245; --warn:#8f5600; --warn-bg:#fdf3e0; --bad:#b3261e; --bad-bg:#fdecea; --quiet:#76828e;
+  --top:56px; font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
-body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
-  font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Kohinoor Devanagari", "Noto Sans Devanagari", sans-serif; }
-button, select, input, textarea { font: inherit; color: inherit; }
-button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
-button:hover { background: var(--soft); }
-header { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--panel);
-  border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-header select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); min-width: 210px; }
-header label { display: flex; align-items: center; gap: 5px; color: var(--muted); }
-.spacer { flex: 1; }
-.legend { display: flex; gap: 10px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
-.legend i { display: inline-block; width: 13px; height: 9px; border: 2px solid; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-.muted { color: var(--muted); }
-#saveState { font-size: 12px; min-width: 60px; }
-#saveState.bad { color: var(--red); }
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr); position: relative; }
-#photoPane { overflow: auto; position: relative; }
-#stage { position: relative; width: 100%; margin: 0 auto; }
-#photo { display: block; width: 100%; user-select: none; -webkit-user-drag: none; }
-#overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
-#overlay rect { fill: rgba(26, 115, 232, .05); stroke: var(--blue); stroke-width: 1.5; vector-effect: non-scaling-stroke;
-  cursor: pointer; pointer-events: all; }
-#overlay rect.s-note, #overlay rect.s-header { stroke: #8a929b; stroke-dasharray: 4 3; fill: transparent; }
-#overlay rect.verified { stroke: var(--green); fill: rgba(24, 128, 56, .06); }
-#overlay rect.differs { stroke: var(--orange); fill: rgba(232, 113, 10, .10); stroke-width: 2; }
-#overlay rect.fail { stroke: var(--red); fill: rgba(217, 48, 37, .10); stroke-width: 2; }
-#overlay rect.hot { fill: rgba(124, 58, 237, .16); stroke: var(--sel); stroke-width: 2.5; }
-#overlay rect.sel { fill: rgba(124, 58, 237, .22); stroke: var(--sel); stroke-width: 3.5; stroke-dasharray: none; }
-#side { overflow: auto; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; }
-#content { padding: 12px 14px 10px; flex: 1; }
-h2 { font-size: 17px; margin: 0; }
-h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
-.meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
-.box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 10px; background: var(--soft); }
-.btitle { font-weight: 600; margin-bottom: 3px; }
-.btitle.sub { margin-top: 8px; font-size: 12.5px; }
-.item { padding: 2px 4px; border-radius: 4px; cursor: pointer; }
-.item:hover, .item.hot { background: #ede9fe; }
-.item.bad { color: var(--red); }
-.item .ic { display: inline-block; width: 12px; }
-.st-verified .ic, .st-verified.ic, .st-shifted .ic, .st-shifted.ic { color: var(--green); }
-.st-differs .ic, .st-differs.ic { color: var(--orange); }
-.st-close .ic, .st-close.ic, .st-estimated .ic, .st-estimated.ic { color: var(--amber); }
-.st-uncovered .ic, .st-uncovered.ic { color: var(--muted); }
-details summary { cursor: pointer; color: var(--green); padding: 2px 4px; }
-.explain { margin-top: 6px; font-size: 12.5px; color: #5c4400; background: #fff8e1; border-radius: 6px; padding: 6px 8px; }
-.other { font-size: 12.5px; color: #3d444d; margin: 4px 4px 0; }
-.pnote textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; resize: vertical; }
-.pnrow, .drow { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 4px; }
-.pnrow .muted, .drow .muted { margin-right: auto; font-size: 12px; }
-.rows { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.row { display: grid; grid-template-columns: 14px minmax(70px, auto) 1fr auto; gap: 8px; align-items: baseline;
-  padding: 4px 10px; border-top: 1px solid var(--line); cursor: pointer; }
-.row:first-child { border-top: 0; }
-.row .v { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
-.row .w { color: #3d444d; overflow-wrap: anywhere; }
-.sg { color: var(--muted); text-align: center; }
-table.grid { border-collapse: separate; border-spacing: 0; width: 100%; border: 1px solid var(--line); border-radius: 8px;
-  overflow: hidden; margin-bottom: 6px; }
-.grid th { font-size: 11.5px; color: var(--muted); font-weight: 600; text-align: right; padding: 4px 8px; background: var(--soft); }
-.grid tbody th { text-align: left; border-top: 1px solid var(--line); }
-.grid td { text-align: right; padding: 4px 8px; border-top: 1px solid var(--line); cursor: pointer; font-variant-numeric: tabular-nums; }
-.cell .cv { font-weight: 600; }
-.row:hover, .cell:hover { background: #f5f2ff; }
-.row.hot, .cell.hot { background: #ede9fe; }
-.row.sel, .cell.sel { background: #e4dcff; box-shadow: inset 3px 0 0 var(--sel); }
-.row.fail .v, .cell.fail .cv { color: var(--red); }
-.row.differs .v, .cell.differs .cv { color: var(--orange); }
-.mk { white-space: nowrap; }
-.m { display: inline-block; margin-left: 5px; font-size: 12px; }
-.m.good { color: var(--green); }
-.m.bad { color: var(--red); font-weight: 700; }
-.m.words { background: #fff3bf; border-radius: 3px; padding: 0 3px; font-size: 10.5px; color: #7a5d00; }
-.m.nobox { color: var(--muted); }
-.pill { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 10px; }
-.p-to_check { background: #fff3bf; color: #7a5d00; }
-.p-ok { background: #d3f9d8; color: #1b5e20; }
-.p-differs { background: #ffe3e3; color: #a51111; }
-.dhead { display: flex; align-items: center; gap: 8px; }
-.dval { font-size: 15px; font-weight: 600; margin: 3px 0 5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.review { display: grid; gap: 6px; margin-top: 8px; }
-.seg { display: flex; gap: 6px; }
-.seg button.on { border-color: transparent; font-weight: 600; }
-.review input, .review textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; resize: vertical; }
-button.primary { background: var(--sel); color: #fff; border-color: var(--sel); }
-button.primary:hover { background: #6d28d9; }
-.err { background: #ffe3e3; color: #a51111; padding: 8px 12px; }
-#months, #inbox, #khata { position: absolute; inset: 0; z-index: 5; background: var(--panel); overflow: auto; padding: 14px 18px; }
-.kcrop { display: block; max-width: 640px; width: 100%; margin-top: 4px; border: 1px solid var(--line); }
-table.khata td { white-space: normal; text-align: left; }
-.drop { border: 2px dashed var(--line); border-radius: 10px; padding: 12px 14px; background: var(--soft); max-width: 780px; display: grid; gap: 8px; justify-items: start; }
-.drop.over { border-color: var(--sel); background: #f5f2ff; }
-.kinds { display: flex; gap: 16px; flex-wrap: wrap; }
-.kinds label { display: flex; align-items: center; gap: 5px; }
-.pick { color: var(--sel); text-decoration: underline; cursor: pointer; }
-.job { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; max-width: 780px; display: grid; gap: 6px; justify-items: start; }
-.job .jst { font-size: 11.5px; padding: 0 6px; border-radius: 10px; background: #f1f3f5; }
-.js-running .jst, .js-queued .jst { background: #e7f5ff; color: #1864ab; }
-.js-waiting .jst { background: #fff4e6; color: #d9480f; }
-.js-done .jst { background: #d3f9d8; color: #1b5e20; }
-.js-failed .jst { background: #ffe3e3; color: #a51111; }
-.job details { width: 100%; }
-.job pre { white-space: pre-wrap; font-size: 11.5px; background: var(--soft); padding: 6px 8px; border-radius: 6px; max-height: 220px; overflow: auto; margin: 2px 0 6px; }
-.job .bad { color: var(--red); }
-.jact { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.newpage { margin-top: 10px; background: #fff4e6; border: 1px solid #ffd8a8; border-radius: 8px; padding: 8px 10px; }
-.mhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.mtable { overflow-x: auto; }
-table.months { border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
-table.months th, table.months td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
-table.months thead th { font-size: 11.5px; color: var(--muted); font-weight: 600; background: var(--soft); }
-table.months tbody th, table.months tfoot th { text-align: left; }
-table.months tfoot th, table.months tfoot td { font-weight: 600; border-top: 2px solid var(--line); }
-table.months a { color: inherit; }
-td.warn { color: var(--orange); font-weight: 600; }
-td.okc { color: var(--green); }
-td.bad { color: var(--red); font-weight: 600; }
-td .sub { font-size: 11px; color: var(--muted); font-weight: 400; }
-.mfoot { font-size: 12px; max-width: 920px; line-height: 1.5; }
-.chip { font-size: 11px; padding: 0 6px; border-radius: 10px; margin-left: 6px; background: #eef2ff; color: #3730a3; white-space: nowrap; }
-.chip.auto { background: #f1f3f5; color: #57606a; }
-.fuel { font-size: 11px; font-weight: 600; margin-left: 6px; padding: 0 5px; border-radius: 4px; border: 1px solid transparent; }
-.fuel-hsd { background: #e7f5ff; color: #1864ab; }
-.fuel-ms { background: #fff4e6; color: #d9480f; }
-.fuel.guess { background: transparent; border-style: dashed; border-color: currentColor; }
-.catrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; margin-top: 6px; }
-.catrow select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff; }
-.catrow label { display: flex; align-items: center; gap: 4px; }
-.login { margin: auto; display: grid; gap: 10px; width: min(340px, 92vw); text-align: center; }
-.login input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: #fff; }
-/* Register review */
-:root { --ink:#162e34; --muted:#52676d; --line:#d6e1e1; --soft:#f2f7f6; --sel:#00695d; --green:#116447; }
-body { font-size:14px; font-variant-numeric:tabular-nums; }
-header { background:#103b3e; color:white; padding:10px 16px; }
-.brand { font-size:21px; letter-spacing:-.6px; margin-right:12px; }
-header #saveState { color:white; }
-button, select, summary { min-height:34px; }
-button, header select, .options { color:var(--ink); }
-button:focus-visible, summary:focus-visible { outline:3px solid #168a92; outline-offset:1px; }
-header select { width: min(32vw,365px); }
-header #prev, header #next { font-size:22px; line-height:1; width:35px; }
-#tools { position:relative; margin-right:auto; }
-#tools > summary { color:white; padding:6px; }
-.options { position:absolute; background:white; top:44px; left:0; width:310px; z-index:20; box-shadow:0 10px 32px #0e393632; display:grid; gap:12px; padding:18px; border-radius:12px; }
-.scan, .reviewPane { display:grid; min-width:0; min-height:0; }
-.scan { grid-template-rows:auto minmax(0,1fr); background:#dce5e3; }
-.controls, .tabs, .dhead { display:flex; align-items:center; background:white; padding:8px 14px; gap:6px; border-bottom:1px solid var(--line); }
-#marks[aria-pressed=true], .tabs button:hover { background:#def3eb; color:#085848; }
-#side, #detail { grid-area:1/1; min-width:0; min-height:0; }
-#detail { position:relative; z-index:2; background:white; overflow:auto; padding:0 20px 28px; border:0; }
-.tabs, .dhead { position:sticky; top:0; z-index:2; }
-.tabs button { border:0; color:#145855; font-weight:600; flex:1; }
-.dhead { margin:0 -20px; }
-.dval { font-size:20px; }
-.facts { display:block; max-height:none; overflow:visible; font-size:14px; }
-#content { padding:20px; }
-h2 { font-size:20px; letter-spacing:-.45px; }
-h3 { font-size:13px; }
-#overview, #entries, .block { scroll-margin-top:60px; }
-#entries { margin-top:24px; }
-.counts, .amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.counts { margin:16px 0; }
-.counts button { background:var(--soft); text-align:left; padding:10px 12px; font-size:13px; border-radius:12px; }
-.pending { background:var(--soft); color:#145855; width:100%; }
-.counts strong { display:block; font-size:24px; line-height:1.2; }
-.counts .alert { background:#fff0e8; color:#91381e; border-color:#f5d8ca; }
-.counts .alert:last-child { background:#fff6dd; color:#7c530a; border-color:#f2dfaf; }
-.counts button:hover, .figure:hover { border-color:var(--sel); }
-.block { margin:20px 0; }
-.block p, .facts p { margin:5px 0 10px; color:var(--muted); overflow-wrap:anywhere; }
-.block summary, .facts summary { color:var(--ink); padding:11px 2px; font-weight:600; }
-.block details, .facts details { border-top:1px solid var(--line); }
-.calc[open] { padding:0 12px 10px; background:var(--soft); border-radius:10px; }
-.calc p { color:#933814; }
-.figure, .sourceName { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.figure { width:100%; text-align:left; padding:8px 12px; margin:5px 0; font-weight:600; overflow-wrap:anywhere; }
-.figure:disabled { background:#e4f3ee; cursor:default; }
-.figure small { display:block; font-size:13px; color:var(--muted); font-weight:400; }
-.comparison { padding:14px; border-radius:12px; border:1px solid var(--line); margin-bottom:10px; overflow-wrap:anywhere; }
-.sourceName { font-size:16px; }
-.tag { flex:none; font-size:12px; border-radius:20px; padding:4px 10px; background:var(--soft); }
-.tone-differs, .figure .tone-differs { color:#aa3319; }
-.tag.tone-differs { background:#ffede6; }
-.tone-verified, .figure .tone-verified { color:#116447; }
-.tone-close, .tone-estimated, .tone-shifted { color:#885504; }
-.amounts { text-align:right; background:var(--soft); padding:12px; border-radius:8px; margin:12px 0; font-size:12px; color:var(--muted); }
-.amounts b { display:block; font-size:16px; color:var(--ink); }
-.amounts .tone-differs { color:#a22f13; }
-.login { width:min(400px,94vw); background:white; padding:32px; border-radius:18px; border:1px solid var(--line); }
-@media(max-width:900px) {
-  main { grid-template-rows:38% 62%; grid-template-columns:minmax(0,1fr); }
-  header { gap:5px; padding:7px; }
-  header select { min-width:0; flex:1; }
-  #tools { margin:0; position:static; }
-  .options { left:auto; right:6px; top:48px; }
-  #saveState:empty { display:none; }
-  .controls, .tabs { padding:5px 8px; gap:3px; }
-  #content { padding:14px; }
-  .tabs button { padding:4px; }
-  .counts { gap:5px; }
-  .counts button { padding:9px; font-size:12px; }
-  .amounts { padding:9px 6px; }
-  .amounts b { font-size:14px; }
-  .comparison { padding:10px; }
-  .brand { font-size:17px; margin:0; }
-  .controls strong { font-size:12px; }
+@media (prefers-color-scheme:dark) { :root {
+  --bg:#10151a; --sheet:#1a2128; --line:#2e3842; --ink:#e8edf2; --soft:#a5b1bd; --press:#232c35;
+  --accent:#86bdf0; --accent-bg:#1c3348; --ok:#5cc78f; --warn:#f0b558; --warn-bg:#362a14; --bad:#ff958b; --bad-bg:#3d1e1c; --quiet:#8d99a5;
+} }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html { scroll-padding-top:calc(var(--top) + 12px); }
+body { margin:0; background:var(--bg); color:var(--ink); font-variant-numeric:tabular-nums; -webkit-text-size-adjust:100%; }
+button,input,select,textarea { font:inherit; color:inherit; }
+button { cursor:pointer; background:none; border:0; padding:0; text-align:inherit; }
+button:disabled { opacity:.4; cursor:default; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:1px; border-radius:6px; }
+a { color:var(--accent); }
+h1,h2,h3,p { margin:0; }
+h2 { font-size:1.06rem; font-weight:650; }
+h3 { font-size:.95rem; font-weight:650; margin:16px 0 6px; }
+svg.i { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.muted { color:var(--soft); font-size:.86rem; }
+.between { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.btn { min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:10px; background:var(--sheet); display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:550; text-decoration:none; color:var(--ink); }
+.link { min-height:44px; color:var(--accent); text-decoration:underline; }
+.btn:hover { background:var(--press); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:var(--sheet); }
+.t-ok { color:var(--ok); } .t-warn { color:var(--warn); } .t-bad { color:var(--bad); } .t-wait,.t-known,.t-adds,.t-paper { color:var(--quiet); }
+
+/* Top bar */
+.top { position:sticky; top:0; z-index:20; height:var(--top); display:flex; align-items:center; gap:8px; padding:0 max(12px,env(safe-area-inset-left)); background:var(--sheet); border-bottom:1px solid var(--line); }
+.brand { font-weight:700; margin-right:auto; }
+.days { display:flex; align-items:center; border:1px solid var(--line); border-radius:10px; }
+.days button { height:44px; min-width:44px; display:grid; place-items:center; }
+.days #dateBtn { display:flex; align-items:center; gap:8px; padding:0 12px; font-weight:650; border-inline:1px solid var(--line); white-space:nowrap; }
+.tail { margin-left:auto; display:flex; align-items:center; gap:8px; }
+.iconBtn { width:44px; height:44px; display:grid; place-items:center; border-radius:10px; }
+.iconBtn:hover,.days button:hover { background:var(--press); }
+.menu { position:relative; }
+.menu > summary { list-style:none; cursor:pointer; }
+.menu > summary::-webkit-details-marker { display:none; }
+.menu > div { position:absolute; right:0; top:50px; width:min(270px,calc(100vw - 24px)); background:var(--sheet); border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 12px 32px #0003; }
+.menu > div > :is(a,button) { display:flex; align-items:center; width:100%; min-height:44px; padding:0 12px; border-radius:8px; color:var(--ink); text-decoration:none; }
+.menu > div > :is(a,button):hover { background:var(--press); }
+.menu .muted { padding:8px 12px; }
+
+/* Day and photo */
+.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,44%); max-width:1640px; margin:0 auto; }
+.noPhoto .layout { grid-template-columns:minmax(0,820px); justify-content:center; }
+.noPhoto #photoSide { display:none; }
+#day { padding:16px 16px 96px; width:100%; max-width:820px; margin:0 auto; }
+#pageMessage:not(:empty) { padding:0 2px 12px; color:var(--soft); }
+.card { background:var(--sheet); border:1px solid var(--line); border-radius:14px; margin-bottom:14px; overflow:clip; }
+.card > header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:14px 16px 8px; }
+
+/* What needs you */
+.head { padding:18px 16px 14px; }
+.head h1 { font-size:1.45rem; line-height:1.2; font-weight:700; letter-spacing:-.01em; text-wrap:balance; }
+.stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:14px; }
+.stats b { display:block; font-size:1.14rem; font-weight:650; overflow-wrap:anywhere; }
+.issue { display:grid; grid-template-columns:18px minmax(0,1fr) minmax(18px,auto); gap:12px; width:100%; padding:12px 16px; border-top:1px solid var(--line); align-items:start; }
+.issue > svg { margin-top:3px; }
+button.issue:hover,.row:hover,.cell:hover { background:var(--press); }
+.issue p { font-size:.92rem; color:var(--soft); overflow-wrap:anywhere; }
+.proof { padding:14px 16px; border-top:1px solid var(--line); }
+.bar { display:flex; gap:2px; height:8px; border-radius:4px; overflow:hidden; margin-bottom:10px; }
+.bar i { min-width:4px; }
+.b-ok { background:var(--ok); } .b-bad { background:var(--bad); } .b-warn { background:var(--warn); } .b-paper { background:var(--quiet); } .b-wait { background:repeating-linear-gradient(45deg,var(--quiet) 0 2px,transparent 2px 5px); }
+.filters { display:flex; flex-wrap:wrap; gap:8px; }
+.filters button { min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:22px; display:inline-flex; align-items:center; gap:7px; font-size:.9rem; }
+.filters button[aria-pressed=true] { background:var(--accent-bg); border-color:var(--accent); font-weight:600; }
+
+/* Rows */
+.row { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:12px; width:100%; min-height:52px; padding:10px 16px; border-top:1px solid var(--line); align-items:center; }
+.card > header + .row,.card > header + .grid { border-top:0; }
+.row .name { overflow-wrap:anywhere; }
+.row small { display:block; font-size:.84rem; line-height:1.35; color:var(--soft); overflow-wrap:anywhere; }
+.row small.t-bad,.issue p.t-bad { color:var(--bad); } .row small.t-warn { color:var(--warn); }
+.row .amt { font-weight:600; white-space:nowrap; text-align:right; }
+.row .amt i { font-style:normal; font-weight:500; color:var(--soft); margin-right:3px; }
+.row.sum { background:var(--press); }
+.row.sum .name,.row.sum .amt { font-weight:700; }
+.current { box-shadow:inset 3px 0 var(--accent); background:var(--accent-bg) !important; }
+.grid { width:100%; border-collapse:collapse; border-top:1px solid var(--line); }
+.grid th { font-weight:500; font-size:.86rem; color:var(--soft); text-align:right; padding:8px 8px; }
+.grid th:first-child { text-align:left; padding-left:16px; white-space:nowrap; }
+.grid tbody th { color:var(--ink); }
+.grid tr + tr,.grid tbody tr { border-top:1px solid var(--line); }
+.grid td { padding:0; }
+.cell { width:100%; min-height:46px; padding:0 10px 0 4px; display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.cell svg.i { width:14px; height:14px; }
+.grid tr.sum .cell { font-weight:700; }
+
+/* One figure opened */
+#detail { border-top:1px solid var(--line); padding:14px 16px 16px; background:var(--accent-bg); }
+#detail .panel { background:var(--sheet); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:10px; }
+#detail .panel > h3 { margin-top:0; }
+.crops { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+.clip { display:block; width:100%; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--sheet); }
+.snip { height:92px; display:grid; place-items:center; color:var(--soft); font-size:.86rem; background-repeat:no-repeat; background-color:var(--press); }
+.clip > span { display:flex; justify-content:space-between; gap:8px; padding:8px 12px; font-size:.9rem; }
+.check { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
+.check:first-of-type { border-top:0; }
+.check svg { margin-top:2px; }
+.check p { grid-column:2/-1; font-size:.88rem; color:var(--soft); overflow-wrap:anywhere; }
+.formula { padding:8px 0; overflow-wrap:anywhere; }
+.seg { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.seg button { min-height:44px; border:1px solid var(--line); border-radius:10px; text-align:center; font-size:.92rem; padding:4px; }
+.seg button.on { background:var(--accent); border-color:var(--accent); color:var(--sheet); font-weight:600; }
+label.field { display:block; margin-top:10px; font-size:.88rem; color:var(--soft); }
+label.field > :is(input,select,textarea),.field2 { display:block; width:100%; margin-top:4px; min-height:44px; padding:9px 12px; font-size:16px; color:var(--ink); background:var(--sheet); border:1px solid var(--line); border-radius:10px; }
+label.tick { display:flex; align-items:center; gap:10px; min-height:44px; font-size:.9rem; }
+label.tick input { width:20px; height:20px; accent-color:var(--accent); }
+.actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.actions .muted { margin-right:auto; }
+.kcrop { max-width:100%; border-radius:8px; display:block; margin-top:8px; }
+
+/* All records */
+details.more { padding:0 16px; }
+details.more > summary { min-height:52px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-weight:600; list-style:none; }
+details.more > summary::after { content:'+'; font-size:1.3rem; color:var(--soft); }
+details.more[open] > summary::after { content:'−'; }
+.more details:not(.more) { border-top:1px solid var(--line); }
+.more details:not(.more) > summary { min-height:44px; padding:10px 0; cursor:pointer; overflow-wrap:anywhere; }
+.more p { margin:6px 0; color:var(--soft); font-size:.9rem; overflow-wrap:anywhere; }
+.item { padding:7px 0; font-size:.9rem; overflow-wrap:anywhere; }
+.figure { display:block; width:100%; min-height:44px; padding:8px 0; border-top:1px solid var(--line); font-size:.92rem; color:var(--accent); overflow-wrap:anywhere; }
+.comparison { padding:10px 0; border-top:1px solid var(--line); }
+.amounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; font-size:.84rem; color:var(--soft); margin-top:6px; }
+.amounts b { display:block; color:var(--ink); font-size:.96rem; overflow-wrap:anywhere; }
+.tone-verified,.tone-shifted { color:var(--ok) !important; } .tone-differs { color:var(--bad) !important; } .tone-close,.tone-estimated { color:var(--warn) !important; }
+
+/* Photo */
+#photoSide { position:sticky; top:var(--top); height:calc(100dvh - var(--top)); display:flex; flex-direction:column; border-left:1px solid var(--line); background:var(--sheet); }
+.photoBar { display:flex; align-items:center; gap:2px; padding:4px 8px; border-bottom:1px solid var(--line); }
+.photoBar .txt { min-height:44px; padding:0 10px; border-radius:8px; font-size:.9rem; }
+.photoBar .txt:hover { background:var(--press); }
+.photoBar [aria-pressed=true] { color:var(--accent); font-weight:600; }
+#zoomLabel { min-width:46px; text-align:center; font-size:.86rem; color:var(--soft); }
+#photoPane { flex:1; overflow:auto; position:relative; background:var(--bg); overscroll-behavior:contain; }
+#photoMessage:not(:empty) { padding:16px; }
+#stage { position:relative; width:100%; }
+#photo { width:100%; display:block; }
+#overlay { position:absolute; inset:0; width:100%; height:100%; }
+#overlay rect { fill:transparent; stroke-width:1.5; vector-effect:non-scaling-stroke; stroke:#76828e88; cursor:pointer; }
+#overlay rect.ok { stroke:#17724577; } #overlay rect.warn { stroke:#d98a00; stroke-width:2.5; } #overlay rect.bad { stroke:#d2352b; stroke-width:2.5; }
+#overlay rect:hover { fill:#1c5d9922; }
+#overlay rect.sel { stroke:#1c5d99; stroke-width:4; fill:#1c5d991f; }
+
+/* Calendar */
+dialog { border:1px solid var(--line); border-radius:16px; background:var(--sheet); color:var(--ink); width:min(400px,calc(100vw - 24px)); padding:14px; }
+dialog::backdrop { background:#0008; }
+.month { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin:8px 0 12px; }
+.month span { text-align:center; font-size:.82rem; color:var(--soft); padding:4px 0; }
+.month button { min-height:46px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+.month button:not(:disabled):hover { background:var(--press); }
+.month button[aria-current] { background:var(--accent-bg); font-weight:700; }
+.dot { width:8px; height:8px; border-radius:50%; } .dot.warn { border-radius:2px; background:var(--warn); } .dot.bad { background:var(--bad); border-radius:0; transform:rotate(45deg); } .dot.ok { background:var(--ok); }
+.legend { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.86rem; color:var(--soft); }
+.legend span { display:inline-flex; align-items:center; gap:6px; }
+
+/* Month summary, khata, uploads */
+.full { position:fixed; inset:var(--top) 0 0; z-index:15; overflow:auto; background:var(--bg); padding:16px 16px 60px; }
+.mhead { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.mhead .spacer { flex:1; }
+@media (max-width:900px) { .mhead > .muted { order:1; width:100%; } }
+.mhead button { width:44px; height:44px; font-size:1.4rem; text-align:center; }
+.mtable { overflow-x:auto; background:var(--sheet); border:1px solid var(--line); border-radius:12px; margin:8px 0; }
+.months { border-collapse:collapse; font-size:.88rem; width:100%; }
+.months :is(td,th) { padding:9px 11px; text-align:right; border-bottom:1px solid var(--line); vertical-align:top; }
+.months thead th { font-weight:600; color:var(--soft); }
+.months :is(td,th):first-child { text-align:left; position:sticky; left:0; background:var(--sheet); }
+.months.khata td { text-align:left; min-width:150px; }
+.months a { display:inline-block; padding:4px 0; }
+.months td { white-space:nowrap; }
+.months.khata td { white-space:normal; }
+.sub { font-size:.82rem; color:var(--soft); }
+.okc { color:var(--ok); } td.warn,th.warn { color:var(--warn); } .bad { color:var(--bad); }
+.drop { background:var(--sheet); border:2px dashed var(--line); border-radius:12px; padding:16px; margin:12px 0; }
+.drop.over { border-color:var(--accent); }
+.kinds label { display:flex; align-items:center; gap:8px; min-height:44px; }
+.pick { color:var(--accent); text-decoration:underline; cursor:pointer; }
+button.primary,.jact button,#toLedgers { min-height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:var(--sheet); font-weight:600; }
+.job { background:var(--sheet); border:1px solid var(--line); border-radius:12px; padding:12px; margin:8px 0; }
+.job pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.err { padding:14px 16px; background:var(--bad-bg); color:var(--bad); }
+.login { max-width:400px; margin:12vh auto; padding:22px; background:var(--sheet); border:1px solid var(--line); border-radius:14px; display:grid; gap:12px; }
+.login input { min-height:46px; padding:0 12px; font-size:16px; background:var(--sheet); border:1px solid var(--line); border-radius:10px; }
+#saveState { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:40; padding:10px 16px; border-radius:10px; background:var(--ink); color:var(--bg); max-width:calc(100vw - 24px); }
+#saveState:empty { display:none; }
+#saveState.bad { background:var(--bad); }
+.close { display:none; }
+
+@media (max-width:900px) {
+  .layout,.noPhoto .layout { grid-template-columns:minmax(0,1fr); }
+  #photoSide,.noPhoto #photoSide { display:none; position:fixed; inset:0; height:auto; z-index:30; border:0; padding-bottom:env(safe-area-inset-bottom); }
+  .photoOpen #photoSide { display:flex; }
+  .photoOpen { overflow:hidden; }
+  .photoBar { flex-wrap:wrap; }
+  .close { display:grid; margin-left:auto; }
 }
-@media(max-width:380px) { .controls strong {display:none;} }
-.equation { color:var(--muted); padding:4px 0 10px; }
-.equation strong { color:var(--ink); font-size:16px; }
-.tableScroll { overflow-x:auto; }
-.options { max-height:80dvh; overflow:auto; }
-@media(max-width:500px) {
-  .grid td,.grid th { padding:5px 4px; }
-  .row { gap:4px; padding:6px; }
-  .mk { white-space:normal; }
+@media (max-width:560px) {
+  .brand { display:none; }
+  .top { padding-inline:8px; gap:4px; }
+  .days { flex:1; }
+  .days #dateBtn { flex:1; justify-content:center; padding:0 6px; }
+  .tail { gap:0; }
+  #day { padding:10px 10px 96px; }
+  .grid { font-size:.93rem; }
+  .cell { gap:4px; padding-right:8px; }
+  .photoBar .txt { padding:0 7px; }
 }
-/* Number-by-number review */
-:root{--pine:#105947;--paper:#f5f8f6;--ink:#172e2b;--muted:#566b67;--line:#dce4df;--sel:#105947}
-body{height:100dvh;font-size:15px}
-header{position:relative;background:white;padding:12px 20px;color:var(--ink);gap:9px}
-.brand,.between,.rail,.entryRow,.signal,.badge,footer,.verdict,.dateNav{display:flex;align-items:center;gap:9px}
-.brand{flex:1;letter-spacing:-.8px;font-size:23px;font-weight:710}
-.brand small{font-size:13px;letter-spacing:0;font-weight:500;margin-left:5px;border-left:1px solid var(--line);padding-left:12px;color:var(--muted)}
-.logo{background:var(--pine);color:white;border-radius:11px;display:grid;place-items:center;width:38px;height:38px}
-svg:not(#overlay){width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.logo svg:not(#overlay){width:24px;height:24px}
-.dateNav{gap:2px}
-.dateNav button{border:0}
-#pick{background:var(--paper);width:auto;max-width:min(32vw,290px);min-width:0;border:0;font-weight:600;field-sizing:content}
-.rail{flex:1;justify-content:end}
-#tools{margin:0;position:static}
-#tools>summary{font-weight:550;color:var(--ink);padding:7px}
-.options{left:auto;right:10px;top:90%;max-width:95vw}
-#saveState:empty{display:none}
-header #saveState{color:var(--pine);position:absolute;top:100%;right:12px;z-index:9;background:white;padding:3px 8px}
-#flag{background:#fff5e6;color:#884804;border-color:#f2dbb7}
-#flag.clear{background:var(--paper);color:var(--pine);border-color:var(--line)}
-#flag,#all,footer button,#filter button,.controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:550;border-radius:9px;padding:7px 11px}
-main{--photo:36%;--bar:14px;--side:calc(50% - 430px);grid-template-columns:var(--photo) var(--bar) minmax(0,1fr)}
-main.noPhoto{--bar:30px}
-main.noPhoto .scan{visibility:hidden;overflow:hidden}
-#split{grid-area:1/2;position:relative;z-index:3;display:grid;place-items:center;background:#f7f9f8;border:solid var(--line);border-width:0 1px;cursor:col-resize;touch-action:none;user-select:none;-webkit-user-select:none}
-#split:before{content:'';position:absolute;inset:0 -5px}
-#split:after{content:'';width:4px;height:46px;border-radius:4px;background:#9db3aa}
-#split:is(:hover,:focus-visible){background:#def3eb}
-#split:focus-visible{outline:3px solid #168a92;outline-offset:-3px}
-#split span{display:none;font-size:13px;font-weight:600;color:var(--pine);writing-mode:vertical-rl}
-main.noPhoto #split{cursor:pointer;background:#e6f2ec}
-main.noPhoto #split span{display:block}
-main.noPhoto #split:after{display:none}
-.scan{grid-area:1/1;grid-template-rows:auto minmax(0,1fr) auto;background:#e8edea}
-.controls,.key{padding:8px 18px;background:#f7f9f8;font-size:13px;flex-wrap:wrap}
-.controls button{border-color:transparent;background:transparent}
-.key{display:flex;align-items:center;justify-content:center;gap:2px 17px}
-.key span:before{content:'';display:inline-block;border:2px solid currentColor;border-radius:3px;height:8px;width:8px;margin-right:5px}
-#photoPane{padding:15px;overscroll-behavior:contain}
-#stage{box-shadow:0 3px 15px #183b3024}
-#overlay rect{stroke-width:1.8;rx:4}
-#overlay rect.ok{stroke:#12734f;fill:#12734f0c}
-#overlay rect.warn{stroke:#bd740f;fill:#ffab1817}
-#overlay rect.bad{stroke:#b43324;fill:#b433241f}
-#overlay rect.wait,#overlay rect.written{stroke:#657888;fill:#7183960c}
-#overlay rect.sel,#overlay rect.hot{stroke-width:2.5;fill:#206c642b}
-#overlay rect.sel{filter:drop-shadow(0 0 2px white)}
-.reviewPane{grid-area:1/3;min-height:0;position:relative;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
-#detail{grid-area:2/1;padding:24px max(clamp(18px,2.2vw,40px),var(--side));overflow-wrap:anywhere}
-#side{grid-area:1/1/4;z-index:0;display:block}
-#side.onTop,#side:not([inert]){z-index:4}
-#pageMessage{grid-area:1/1;z-index:5;background:white}
-#pageMessage:not(:empty){padding:9px}
-#detail h1{font-size:clamp(23px,1.85vw,32px);letter-spacing:-.8px;line-height:1.2;margin:16px 0 7px}
-.big{font-size:clamp(32px,3vw,48px);letter-spacing:-1.6px;font-weight:650;line-height:1.2}
-.between,footer{justify-content:space-between}
-#detail h3,.kicker{font-size:12px;letter-spacing:1.1px;font-weight:680;color:var(--muted);text-transform:uppercase}
-#detail h3{margin:22px 0 6px}
-#detail .note{color:#465b57;line-height:1.55;margin:14px 0 20px}
-.cap{margin:22px 0 10px}
-.cap small,.clip small{color:var(--muted)}
-.crops{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.clip{border-radius:12px;overflow:hidden;padding:0;display:block;text-align:left;font-weight:normal}
-.snip{background-repeat:no-repeat;background-color:white;height:75px;border-bottom:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:12px}
-.clip span{padding:10px 12px;display:grid;gap:3px}
-.clip strong{font-size:17px}
-:is(.reviewPane,.key) .ok{color:#11714d;--tint:#eaf6ee}
-:is(.reviewPane,.key) .warn{color:#94510b;--tint:#fff4df}
-:is(.reviewPane,.key) .bad{color:#af3320;--tint:#fff0ed}
-:is(.reviewPane,.key) :is(.wait,.written){color:#53687b;--tint:#eff3f7}
-.verdict,.badge{background:var(--tint);font-weight:600}
-.verdict,.formula{padding:12px 14px;border-radius:10px;margin:12px 0;font-size:14px}
-.formula{background:var(--paper);font-weight:600}
-.badge{font-size:13px;padding:5px 10px;border-radius:25px;white-space:nowrap;gap:6px}
-.finding,.entryRow{padding:12px 3px;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:14px;width:100%;text-align:left}
-.entryRow>span:first-child{flex:1;overflow-wrap:anywhere}
-.signal{font-weight:600;gap:5px}
-.entryRow.current,#filter [aria-pressed=true]{background:#e8f4ee;color:var(--pine);border-radius:8px}
-.finding .muted{margin-top:4px}
-footer{position:relative;background:white;grid-area:3/1;z-index:2;border-top:1px solid var(--line);padding:13px max(20px,var(--side))}
-footer button{min-height:42px}
-#seq{border:0}
-#forward{background:var(--pine);color:white;min-width:98px}
-#filter{display:flex;gap:4px;flex-wrap:wrap}
-#filter button{font-size:13px;flex:auto}
-.tabs{display:block;padding:10px max(14px,var(--side))}
-.tabs .between{margin-bottom:8px}
-#closeList{flex:none;min-width:40px}
-#detail details{margin-top:15px}
-#detail summary{font-weight:600}
-#queue{padding:0 max(18px,var(--side))}
-#content{padding-inline:max(14px,var(--side))}
-#detail .review{font-size:14px}
-button:disabled{opacity:.45;cursor:default}
-[hidden]{display:none!important}
-@media(max-width:900px){
- main{--photo:39%;--bar:16px;grid-template-columns:100%;grid-template-rows:var(--photo) var(--bar) minmax(0,1fr)}
- #split{grid-area:2/1;border-width:1px 0;cursor:row-resize}
- #split:before{inset:-8px 0}
- #split:after{width:46px;height:4px}
- #split span{writing-mode:horizontal-tb}
- .reviewPane{grid-area:3/1}
- header{gap:3px;padding:8px}
- .brand small,.key,#all{display:none}
- .scan{grid-template-rows:auto minmax(0,1fr)}
- #photoPane{padding:8px}
- #detail{padding:17px}
- .controls{padding:4px 10px}
- .controls button{padding:4px 7px}
- #zoomOut,#zoomIn{min-width:36px}
- footer{padding:9px 14px max(9px,env(safe-area-inset-bottom))}
- #detail h1{margin:10px 0 5px}
- #detail .note{margin:9px 0;font-size:14px}
- .snip{height:58px}
- .clip span{padding:8px}
- .clip small{font-size:11px}
- .clip strong{font-size:15px}
-}
-@media(max-width:560px){
- .brand{font-size:16px;gap:4px;margin:0}
- .logo{width:25px;height:26px;border-radius:7px}
- .logo svg:not(#overlay){width:17px}
- header #prev,header #next{min-width:32px;width:32px;padding:0}
- #pick{width:101px;max-width:none;font-size:13px;padding:3px}
- .rail{gap:3px}
- #flag{padding:5px;font-size:13px}
- #flag span{display:none}
- #tools>summary{padding:7px 2px;list-style:none;font-size:12px}
- #tools>summary::-webkit-details-marker{display:none}
- .controls{gap:2px}
- footer{gap:2px}
- footer button{padding:5px 8px;font-size:13px}
- #forward{min-width:76px}
- .badge{font-size:12px}
- .tabs{padding:8px}
- #filter button{padding:6px}
-}
-@media(max-width:374px){.logo{display:none}.controls{font-size:12px}.controls button{padding:3px}}
+@media (prefers-reduced-motion:no-preference) { .row,.cell,.issue { transition:background .12s; } }
 </style>
 </head>
 <body>
-<header>
-  <strong class="brand"><span class="logo" data-icon="book"></span>Hisaab<small>Bansiwala Nagla</small></strong>
-  <div class="dateNav">
-  <button id="prev" title="Previous page (←)" aria-label="Previous page">‹</button>
-  <select id="pick" aria-label="Page" title="Choose a register page"></select>
-  <button id="next" title="Next page (→)" aria-label="Next page">›</button>
-  </div><div class="rail">
-  <button id="flag" aria-label="Review flagged entries">Review</button>
-  <button id="all"><span data-icon="list"></span>All entries</button>
-  <details id="tools"><summary>Tools</summary><div class="options">
-  <label title="Show differences, OCR disputes, checks awaiting evidence and pages with notes"><input type="checkbox" id="only"> Needs review</label>
-  <label>Go to date <input type="date" id="goDate"></label>
-  <label title="Also list the pages from before the fiscal year starts on 1 April"><input type="checkbox" id="early"> Show Feb–Mar</label>
-  <button id="monthsBtn" title="Month summary">Months</button>
-  <button id="inboxBtn" title="Upload new hisaab photos and statements">Add files</button>
-  <button id="khataBtn" title="The credit khata and salary sheets against the pages and the banks">Khata</button>
-  <button id="records">Supporting records and page notes</button>
-  <span id="snap" class="muted"></span></div></details>
-  <span id="saveState" class="muted"></span>
-</div></header>
-<main>
-  <div class="scan"><div class="controls">
-  <button id="inspect">Focus</button>
-  <button id="marks" title="Show or hide photo markings" aria-pressed="true">Marks</button>
-  <span class="spacer"></span>
-  <button id="zoomOut" title="Zoom out (−)">−</button><span id="zoomLabel">100%</span><button id="zoomIn" title="Zoom in (+)">+</button>
-  <button id="fitWidth" title="Fit the width (0)">Width</button><button id="fitPage" title="Show the whole page">Page</button>
+<header class="top">
+  <span class="brand">Hisaab</span>
+  <div class="days">
+    <button id="prev" aria-label="Previous day" title="Previous day (←)"></button>
+    <button id="dateBtn" aria-haspopup="dialog" title="Choose a day"></button>
+    <button id="next" aria-label="Next day" title="Next day (→)"></button>
   </div>
-  <div id="photoPane"><div id="photoMessage" class="muted" role="status"></div><div id="stage"><img id="photo" alt="Page photo"><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
-  <div class="key"><span class="ok">Checked</span><span class="warn">Review</span><span class="bad">Mismatch</span><span class="wait">Pending</span></div>
+  <div class="tail">
+    <button id="photoBtn" class="iconBtn" aria-label="Show or hide the page photo" title="Page photo (P)"></button>
+    <details class="menu" id="menu"><summary class="iconBtn" aria-label="Menu"></summary><div>
+      <button id="monthsBtn">Month summary</button>
+      <button id="khataBtn">Khata and salary sheets</button>
+      <button id="inboxBtn">Add photos and statements</button>
+      <p id="snap" class="muted"></p></div></details>
   </div>
-  <div id="split" role="separator" tabindex="0" aria-label="Photo size" aria-controls="photoPane" aria-valuemin="0" aria-valuemax="65"><span>Photo</span></div>
-  <div class="reviewPane">
+</header>
+<main class="layout">
+  <section id="day" aria-label="The day's hisaab">
     <div id="pageMessage" role="status"></div>
-    <aside id="side">
-      <div class="tabs"><div class="between"><h2 id="listTitle">Entries</h2><button id="closeList" aria-label="Close list">✕</button></div><div id="filter"></div></div>
-      <div id="queue"></div><div id="content"></div>
-    </aside>
-    <aside id="detail" hidden></aside>
-    <footer><button id="back">Previous</button><button id="seq" aria-label="All entries"></button><button id="forward">Next</button></footer>
-  </div>
-  <section id="months" hidden></section>
-  <section id="inbox" hidden></section>
-  <section id="khata" hidden></section>
+    <div id="sheet"></div>
+  </section>
+  <aside id="photoSide" aria-label="Photo of the page">
+    <div class="photoBar">
+      <button class="iconBtn" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)"></button><span id="zoomLabel">100%</span><button class="iconBtn" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)"></button>
+      <button class="txt" id="fitWidth" title="Fit the width (0)">Fit width</button><button class="txt" id="fitPage">Whole page</button>
+      <button class="txt" id="marks" aria-pressed="true">Boxes</button>
+      <button class="iconBtn close" id="photoClose" aria-label="Close the photo"></button>
+    </div>
+    <div id="photoPane"><div id="photoMessage" class="muted" role="status"></div><div id="stage"><img id="photo" alt="Page photo"><svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div></div>
+  </aside>
 </main>
+<section id="months" class="full" hidden></section>
+<section id="inbox" class="full" hidden></section>
+<section id="khata" class="full" hidden></section>
+<dialog id="calendar" aria-label="Choose a day"></dialog>
+<div id="saveState" role="status"></div>
 <script>
 // Pure calculations for the local viewer and its published copy. Python owns the source evidence and deductions.
 const HisaabModel = (() => {
@@ -517,16 +361,147 @@ const HisaabModel = (() => {
     return { payments, total: payments.reduce((s, u) => s + u.amount, 0) };
   }
 
+  // ---- One verdict for each written figure ----
+  // ok: another record or the counted cash agrees, or it is worked out only from such figures.  adds: the sums hold.
+  // paper: nothing outside the page records it.  known: a difference already explained or accepted.
+  // wait: the record that would confirm it is not loaded.  warn: look at it.  bad: it differs.
+  const OUTSIDE = /^(IRAS|PhonePe|Bank credit|Customer Khata|Khata |Litres × IRAS|Salary sheet|Vehicle notebook|Personal fuel|TT delivery|Counted cash|Previous day)/;
+  const figureOf = l => l.amount ?? l.reading ?? l.rate ?? l.liters;
+
+  // An equation belongs to its result. Inputs keep their own independent source checks.
+  function resultPlaces(check, by) {
+    const lines = check.places.map(k => by[k]).filter(Boolean);
+    if (check.check === 'missing') return check.places;
+    if (check.check.includes('today - yesterday')) return lines.filter(l => l.item === 'diff').map(l => l.place);
+    if (check.check.includes('₹3 daily')) return lines.filter(l => l.item === 'amount').map(l => l.place);
+    if (check.check.includes('deducted =')) {
+      const cash = lines.filter(l => l.section === 'cash_flow');
+      return (cash.length ? cash : lines.slice(0, 1)).map(l => l.place);  // nothing deducted: the total itself is marked
+    }
+    if (check.check.includes('amount in cash flow') || check.check.includes('yesterday =') ||
+        check.check.startsWith('opening cash =')) return [];
+    return lines.length ? [lines[0].place] : [];
+  }
+
+  function feedbackStale(note, line) {
+    if (!note?.stored) return note?.line_id != null && String(note.line_id) !== String(line.id);
+    return ['label', 'reading', 'liters', 'rate', 'amount'].some(k =>
+      String(note.stored[k] ?? '') !== String(line[k] ?? ''));
+  }
+
+  // Paise dropped in a written total, and a rate check on an amount IRAS already confirms, are not errors.
+  function realFailure(c, l) {
+    const sum = /written (-?[\d.]+), sums to (-?[\d.]+)/.exec(c.message || '');
+    if (sum && Math.abs(sum[1] - sum[2]) < 1) return false;
+    return !(c.check.includes('litres x rate') && l?.evidence?.some(e => e.title === 'IRAS amount' && ['ok', 'written'].includes(e.status)));
+  }
+
+  // Only a cash difference stands on several lines as one thing. Any other wording two lines share is two things.
+  const causeOf = (r, place) => `${r.title}|${r.text}` + (['Shortage', 'Excess'].includes(r.title) ? '' : `|${place}`);
+
+  function judgeLine(l, page, by) {
+    const found = l.evidence || [], reasons = [];
+    const add = (state, text, title = '') => reasons.push({ state, text, title });
+    for (const e of found) {
+      if (e.title.endsWith('carried into cash')) add(e.status === 'ok' ? 'copy' : e.status, e.detail, e.title);
+      else if (e.status !== 'ok') add(e.status === 'written' ? 'known' : e.status, e.detail, e.title);
+      else if (OUTSIDE.test(e.title)) add('ok', e.detail, e.title);
+      else if (e.title === 'Receipt explanation') add('known', e.detail, e.title);
+      else if (e.title !== 'Tea & food') add('adds', e.detail, e.title);
+    }
+    const prev = l.previous;
+    if (prev && l.section === 'meter') {
+      if (prev.value == null || l.reading == null) add('wait', 'The previous page has no closing meter to compare.');
+      else if (prev.value === l.reading) add('ok', 'Same as the last closing meter.', 'Last closing');
+      else add('bad', 'Not the closing meter of the page before.', 'Last closing');
+    }
+    // A comparison of several entries cannot prove one of them. One figure copied into another section can be proved at once.
+    if (!found.length && !prev && !['meter', 'sales', 'udhar'].includes(l.section)) for (const i of l.sources || []) {
+      const s = page.sources[i];
+      const same = s.places.every(k => by[k] && figureOf(by[k]) === figureOf(l)) && new Set(s.places.map(k => by[k].section)).size === s.places.length;
+      if (s.status === 'differs' && s.places[0] === l.place) add('bad', s.detail || '', s.name);
+      else if (same) add({ verified: 'ok', shifted: 'ok', uncovered: 'wait', differs: 'adds' }[s.status] || 'warn', s.detail || '', s.name);
+    }
+    for (const c of l.math) if (c.failed && realFailure(c, l)) add('bad', c.message || c.check, 'Sum');
+    const has = state => reasons.find(r => r.state === state);
+    if (l.disputed?.length && !has('ok')) add('warn', 'Two readings of the photo disagree. Check the paper.', 'Reading');
+    let main = has('bad') || has('warn') || has('ok') || has('wait') || has('known') || has('copy') || has('adds') ||
+      { state: l.math.length ? 'adds' : 'paper', text: '', title: '' };
+    const note = page.notes?.lines?.[l.place], cause = causeOf(main, l.place);
+    // An OK given to an earlier reading of the line no longer counts; a doubt about it stands until you clear it.
+    const stale = note && feedbackStale(note, l);
+    if (['differs', 'to_check'].includes(note?.status)) main = { state: note.status === 'differs' || main.state === 'bad' ? 'bad' : 'warn', title: 'Your review',
+      text: (stale ? 'This line changed after you reviewed it. ' : '') + (note.note || note.paper || '') };
+    else if (note?.status === 'ok' && !stale && ['bad', 'warn'].includes(main.state)) main = { state: 'known', text: 'You checked this on the paper.', title: 'Your review' };
+    l.verdict = main.state; l.reason = main;
+    l.cause = cause;
+    l.pending = main.state === 'ok' && reasons.some(r => r.state === 'wait');
+  }
+
+  function review(page) {
+    const by = Object.fromEntries(page.lines.map(l => [l.place, l]));
+    for (const l of page.lines) l.math = [];
+    for (const [checks, failed] of [[page.checks.failed, true], [page.checks.passed, false]])
+      for (const c of checks) for (const k of resultPlaces(c, by)) by[k]?.math.push({ ...c, failed });
+    const lines = page.lines.filter(l => l.item !== 'header');
+    for (const l of lines) judgeLine(l, page, by);
+    const settled = new Set(lines.filter(l => l.reason.title === 'Your review' && l.verdict === 'known').map(l => l.cause));
+    for (const l of lines) if (['bad', 'warn'].includes(l.verdict) && l.reason.title !== 'Your review' && settled.has(l.cause))
+      Object.assign(l, { verdict: 'known', reason: { state: 'known', text: 'You checked this on the paper.', title: 'Your review' } });
+    // Carry proof along the sums: a total of confirmed figures is confirmed, and one written entry leaves it at "adds up".
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const l of lines) {
+        const inputs = l.verdict === 'copy' ? l.evidence.flatMap(e => e.inputs || [])
+          : l.verdict === 'adds' ? (l.math.find(c => !c.failed && c.places.length > 1)?.places || []).filter(k => k !== l.place) : [];
+        if (inputs.length && inputs.every(k => by[k]?.verdict === 'ok')) {
+          l.verdict = 'ok'; l.reason = { state: 'ok', text: 'Worked out from confirmed figures.', title: 'Worked out' };
+          changed = true;
+        }
+      }
+    }
+    for (const l of lines) if (l.verdict === 'copy') l.verdict = 'adds';
+    // One cause is one thing to check, however many lines repeat it.
+    const issues = [];
+    for (const f of page.findings || []) if (['bad', 'warn'].includes(f.status)) issues.push({ state: f.status, title: f.title, text: f.detail, places: [] });
+    for (const [mark, m] of Object.entries(page.notes?.lines || {})) if (!by[mark] && ['differs', 'to_check'].includes(m.status))
+      issues.push({ state: m.status === 'differs' ? 'bad' : 'warn', title: 'Your review', text: 'You marked a line that is no longer on this page. ' + (m.note || m.paper || ''), places: [], mark });
+    for (const l of lines) if (['bad', 'warn'].includes(l.verdict)) {
+      const key = causeOf(l.reason, l.place), same = issues.find(x => x.key === key);
+      if (same) same.places.push(l.place);
+      else issues.push({ key, state: l.verdict, title: l.reason.title, text: l.reason.text, places: [l.place] });
+    }
+    issues.sort((a, b) => (a.state === 'warn') - (b.state === 'warn'));
+    const counts = { ok: 0, adds: 0, paper: 0, known: 0, wait: 0, warn: 0, bad: 0 };
+    for (const l of lines) if (l.section !== 'note' && figureOf(l) != null) counts[l.verdict]++;
+    return { by, issues, counts };
+  }
+
+  // A day's colour in the calendar, from the flags the server lists for it and your own marks, as the page judges them.
+  function dayState(p, notes) {
+    if (!p.flags) return p.mismatches || p.failed || p.differs ? 'bad' : p.attention || p.disputed || p.new ? 'warn' : 'ok';  // an index published before 22 Dec 2026
+    const marks = notes?.lines || {}, given = Object.values(marks).map(m => m.status);
+    const doubted = f => f.places.some(k => ['differs', 'to_check'].includes(marks[k]?.status));
+    const left = p.flags.filter(f => doubted(f) || !f.places.some(k => marks[k]?.status === 'ok' && !feedbackStale(marks[k], f.lines[k])));
+    return left.some(f => f.state === 'bad') || given.includes('differs') ? 'bad' : left.length || given.includes('to_check') || p.new ? 'warn' : 'ok';
+  }
+
   return Object.freeze({ categoryOf, withFeedback, monthsWithFeedback, monthlyTotals, categoryTotals,
-    reconciliation, comparisonClass, paymentDifference, vinayComparison, staffPayments, unnamedPayments });
+    reconciliation, comparisonClass, paymentDifference, vinayComparison, staffPayments, unnamedPayments,
+    review, resultPlaces, feedbackStale, dayState });
 })();
 
 const NS = 'http://www.w3.org/2000/svg';
-const FY_START = '2026-04-01';  // the fiscal year; earlier pages are listed only with "Show Feb–Mar"
-const svg={book:'M6 3h13v18H6a2 2 0 0 1 0-4h13 M4 19V5a2 2 0 0 1 2-2 M8 10l2 2 5-5',cal:'M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16',list:'M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',eye:'M2 12Q12 -4 22 12Q12 28 2 12 M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',ok:'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M7.5 12l3 3 6-6',warn:'M12 3L1.5 21h21z M12 9v5 M12 17h.1',bad:'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M8 8l8 8m0-8l-8 8',wait:'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0 M12 6v6l4 2',close:'M5 5l14 14 M19 5L5 19'};
-const icon=k=>`<svg class="${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="${svg[k]}"/></svg>`;
-document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const S = { filter:'all', index: [], date: null, page: null, by: {}, order: [], sel: null, zoom: 1,
+const FY_START = '2026-04-01';  // the months summary starts with the fiscal year; the calendar goes back further
+const svg = { ok: 'M5 12.5l4.5 4.5L19 7.5', warn: 'M12 3L1.8 20.5h20.4z M12 10v4.5 M12 17.6h.01', bad: 'M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19 M8.5 8.5l7 7 M15.5 8.5l-7 7',
+  wait: 'M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19 M12 7v5.5l3.5 2', dash: 'M7 12h10', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6',
+  plus: 'M5 12h14M12 5v14', minus: 'M5 12h14', close: 'M5 5l14 14M19 5L5 19', menu: 'M4 7h16M4 12h16M4 17h16', photo: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15.5 9h.01' };
+const icon = (k, tone = '') => `<svg class="i ${tone && 't-' + tone}" viewBox="0 0 24 24" aria-hidden="true"><path d="${svg[k]}"/></svg>`;
+// What each verdict of HisaabModel.review is called here, and the group the filters and the bar put it in.
+const VERDICT = { ok: 'Confirmed', adds: 'Adds up, no outside record', paper: 'On paper only', known: 'Known difference',
+  wait: 'Waiting for its record', warn: 'Check this', bad: 'Does not match' };
+const mark = state => `<span class="t-${state}" role="img" aria-label="${VERDICT[state]}" title="${VERDICT[state]}">${icon({ ok: 'ok', warn: 'warn', bad: 'bad', wait: 'wait' }[state] || 'dash')}</span>`;
+const S = { index: [], date: null, page: null, by: {}, sel: null, zoom: 1, filter: 'all', drafts: {},
   fb: {}, choices: { labels: {}, lines: {} }, names: {}, catLines: [] };  // hosted: the live feedback (sql/029)
 // hisaab.html on the dashboard (GitHub Pages) is this page as a read-only copy: it signs in by email link and reads
 // what the Mac viewer published to the private bucket (sql/027), which only an approved operator can read.
@@ -543,41 +518,37 @@ const val = (v, u) => v == null ? '–' : u === '₹' ? inr(v) : n(v) + (u ? ' '
 const diff = (v, u) => (v > 0 ? '+' : '') + val(v, u);
 const day = (d, long) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', long
   ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' });
+const monthName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+// Python's sentences carry rupees in other groupings and ISO dates; show both the owner's way.
+const tidy = text => String(text ?? '').replace(/₹\s?(-?[\d,]*\d(?:\.\d+)?)/g, (_, v) => inr(Number(v.replace(/,/g, ''))))
+  .replace(/\b(20\d\d-\d\d-\d\d)\b/g, d => day(d)).replace('· source ', '· record ');
 
-const SECTIONS = [['meter', 'Meters'], ['sales', 'Sales'], ['cash_flow', 'Cash flow'], ['check', 'Check block'],
-  ['udhar', 'Udhar · उधार'], ['jama', 'Jama · जमा'], ['kharcha', 'Kharcha · खर्चा'], ['phonepe', 'PhonePe'],
-  ['card', 'HDFC card'], ['stock', 'Stock'], ['note', 'Other writing']];
+const SECTIONS = [['meter', 'Meters'], ['sales', 'Sales'], ['cash_flow', 'Cash'], ['udhar', 'Udhar · उधार'], ['jama', 'Jama · जमा'],
+  ['kharcha', 'Kharcha · खर्चा'], ['phonepe', 'PhonePe'], ['card', 'HDFC card'], ['stock', 'Stock'], ['check', 'Check block'], ['note', 'Other writing']];
 const ITEM = { opening_cash: 'Opening cash', hsd_amount: 'HSD sale', ms_amount: 'MS sale', repayment: 'Repayment',
-  other_in: 'Other in', total: 'Total', phonepe: 'PhonePe', card: 'Card', bank_deposit: 'Bank deposit', udhar: 'Udhar',
-  kharcha: 'Kharcha', salary: 'Salary', cash_picked: 'Cash picked', other_out: 'Other out', closing_cash: 'Closing cash',
-  cash_in_hand: 'Cash in hand', fark: 'हिसाब फर्क', subtotal: 'Subtotal', commission: 'छूट (discount)', machine: 'Machine',
-  ms: 'MS', hsd1: 'HSD I', hsd2: 'HSD II', hsd_total: 'HSD total', today: 'Today', yesterday: 'Yesterday', diff: 'Difference',
-  liters_before_testing: 'Litres', testing_liters: 'Testing', sale_liters: 'Sale litres', rate: 'Rate', amount: 'Amount' };
+  other_in: 'Other money in', total: 'Total', phonepe: 'PhonePe', card: 'HDFC card', bank_deposit: 'Bank deposit', udhar: 'Udhar given',
+  kharcha: 'Kharcha', salary: 'Salary', cash_picked: 'Cash picked', other_out: 'Other money out', closing_cash: 'Closing cash',
+  cash_in_hand: 'Cash in hand, counted', fark: 'हिसाब फर्क', subtotal: 'Subtotal', commission: 'छूट (discount)', machine: 'Machine',
+  ms: 'MS', hsd1: 'HSD I', hsd2: 'HSD II', hsd_total: 'HSD total', today: 'Closing', yesterday: 'Opening', diff: 'Litres',
+  liters_before_testing: 'Litres', testing_liters: 'Testing', sale_liters: 'Sold', rate: 'Rate', amount: 'Amount' };
 const SIGN = { '+': '+', '-': '−', '=': '=' };
-const ST = { verified: ['●', 'Matches'], shifted: ['●', 'Matches across neighbouring days'], differs: ['●', 'Differs'],
-  close: ['◐', 'Review in context'], estimated: ['◐', 'Estimated: IRAS missed part of the day'],
-  uncovered: ['○', 'Comparison unavailable'] };
-const shiftNote = s => s.run ? ` · differences offset across days: ${s.run.map(([d, x]) => `${day(d)} ${diff(x, s.unit)}`).join(', ')}` : '';
-const STATUS = { to_check: 'To check', ok: 'OK on paper', differs: 'Differs' };
-const CAT_BY = { rule: 'Category from the rules', label: 'Your category for every line written so', line: 'Your category for this line' };
+const ST = { estimated: ['', 'Estimated: IRAS missed part of the day'] };
+const STATUS = { ok: 'OK on paper', differs: 'Paper differs', to_check: 'Check later' };
+const CAT_BY = { rule: 'chosen automatically', label: 'your choice for every line written so', line: 'your choice for this line' };
 const FUEL_BY = { written: 'Written on the page', rate: 'Not written; worked out from the rate', default: 'Not written; HSD, as udhar usually is' };
+const shiftNote = s => s.run ? ` · differences offset across days: ${s.run.map(([d, x]) => `${day(d)} ${diff(x, s.unit)}`).join(', ')}` : '';
+// The other side of each check, in the owner's words.
+const RECORD = { 'IRAS closing meter': 'IRAS meter', 'IRAS 06:00 meter': 'IRAS meter at 06:00', 'IRAS customer sales': 'IRAS', 'IRAS sales amount': 'IRAS',
+  'IRAS paid rate': 'IRAS', 'IRAS paid rates': 'IRAS', 'IRAS testing': 'IRAS tests', 'IRAS shift': 'IRAS', 'PhonePe settlement': 'PhonePe report',
+  'Bank credit': 'HDFC statement', 'Previous day’s count': 'Last count', 'Counted cash': 'Calculated', 'Personal fuel': 'IRAS machine sale', 'IRAS sale': 'IRAS sale',
+  'Customer Khata': 'Khata', 'Salary sheet': 'Salary sheet', 'Vehicle notebook': 'Vehicle notebook', 'TT delivery': 'Tanker delivery on record',
+  'Last closing': 'Last closing meter', 'Card swipes, same day': 'Card machine report', 'Co-op cash deposits': 'Co-op statement', 'PhonePe statement': 'PhonePe report',
+  Shortage: 'Cash short or over', Sum: 'The sum', Reading: 'The handwriting', 'Salary reconciliation': 'Salary to confirm' };
+const recordName = t => RECORD[t] || t;
 
 const kindOf = l => l.section === 'note' ? (l.item === 'stock_note' ? 'Stock note' : '')
   : l.section === 'check' && l.item === 'other' ? 'Other' : l.item === 'entry' ? '' : (ITEM[l.item] ?? l.item ?? '');
-const flagged = p => p.attention || p.failed || p.differs || p.notes || p.new || p.disputed || p.pending || p.iras_flags || p.unreviewed;
-const shown = p => p.date === S.date || ((p.date >= FY_START || $('#early').checked) && (!$('#only').checked || flagged(p)));
-
-function describe(l) {
-  const sec = (SECTIONS.find(s => s[0] === l.section) || [, l.section])[1];
-  if (l.section === 'meter') return `${l.meter} ${kindOf(l).toLowerCase()}: ${n(l.reading ?? l.liters)}${l.line_no > 10 ? ' (2nd table)' : ''}`;
-  if (l.section === 'sales') return `${l.fuel} ${kindOf(l).toLowerCase()}: ${n(l.item === 'rate' ? l.rate : l.item === 'amount' ? l.amount : l.liters)}`;
-  if (l.section === 'stock') return `Stock ${kindOf(l)}: dip ${n(l.reading)} · ${n(l.liters)} L`;
-  const amount = l.section === 'cash_flow' && l.amount != null ? inr(l.amount) : n(l.amount ?? l.reading);
-  const bits = [(SIGN[l.sign] ? SIGN[l.sign] + ' ' : '') + amount, kindOf(l), l.label,
-    l.party && l.party !== l.label ? '→ ' + l.party : '', ['udhar', 'jama'].includes(l.section) ? l.fuel_shown || l.fuel : '',
-    l.liters != null && l.amount != null ? n(l.liters) + ' L' : '', l.note && l.note !== l.label ? l.note : ''];
-  return `${sec}: ${bits.filter(Boolean).join(' · ')}`;
-}
+const figureLines = () => S.page.lines.filter(l => l.item !== 'header');
 
 async function getJSON(url, opts) {
   if (HOSTED) return published(url);
@@ -586,7 +557,6 @@ async function getJSON(url, opts) {
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
-
 async function published(url) {  // the viewer's own /api answers as the Mac uploaded them, with everyone's live feedback
   const path = { '/api/index': 'index.json', '/api/months': 'months.json', '/api/category_lines': 'category_lines.json',
     '/api/staff': 'staff.json' }[url] ||
@@ -600,22 +570,12 @@ async function published(url) {  // the viewer's own /api answers as the Mac upl
   if (path.startsWith('pages/')) withFeedback(j);
   return j;
 }
-
-// Feedback lives online (sql/029), in the same rows the Mac viewer reads and writes. hisaab.html reads them once after
-// the login; another device's edits show on the next reload (nothing polls).
-const noteCount = n => n ? Object.keys(n.lines).length + (n.note ? 1 : 0) : 0;
-const stamp = r => ({ updated: new Date(r.updated_at).toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 16),
-  by: r.updated_by });
-const savedAt = n => n.updated ? 'saved ' + n.updated.replace('T', ' ') +
-  (n.by ? (n.by === 'mac viewer' ? ' on the Mac' : ' on the dashboard') : '') : '';
-
 function addNote(r) {
   const page = S.fb[r.page_date] ||= { lines: {} };
   if (r.place) page.lines[r.place] = { status: r.status || '', paper: r.paper || '', note: r.note || '', stored: r.stored,
     line_id: r.line_id, ...stamp(r) };
   else Object.assign(page, { note: r.note || '' }, stamp(r));
 }
-
 async function loadFeedback() {
   const all = async (table, ...keys) => {  // ordered by the table's key, so the pages of 1,000 don't skip or repeat
     const out = [];
@@ -635,15 +595,12 @@ async function loadFeedback() {
   S.names = { kharcha: [], money_in: [] };
   for (const r of names.sort((a, b) => a.created_at.localeCompare(b.created_at))) S.names[r.grp].push(r.name);
 }
-
 function withFeedback(p) {
   return Object.assign(p, HisaabModel.withFeedback(p, S.fb, S.choices, S.names));
 }
-
 function monthsWithFeedback(rows) {  // the downloaded answer is updated for the existing caller
   return Object.assign(rows, HisaabModel.monthsWithFeedback(rows, S.catLines, S.fb, S.index, S.choices));
 }
-
 async function saveFeedback(body) {  // hosted: the line's or the page's row; empty fields remove it
   const d = S.date, place = body.place || '', l = place ? S.by[place] : null;
   const rec = place ? { status: body.status || '', paper: (body.paper || '').trim(), note: (body.note || '').trim() }
@@ -664,7 +621,6 @@ async function saveFeedback(body) {  // hosted: the line's or the page's row; em
   }
   return S.fb[d] || { lines: {} };
 }
-
 async function saveChoice(place, category, scope) {  // hosted: a category for this line or for every line written so
   const l = S.by[place], g = l.category_group, name = category.split(/\s+/).filter(Boolean).join(' ');
   let key = `${S.date}/${place}`;
@@ -694,6 +650,7 @@ async function saveChoice(place, category, scope) {  // hosted: a category for t
   }
 }
 
+// ---------- the photo ----------
 function showPhoto(d) {
   const photo = $('#photo'), message = $('#photoMessage');
   URL.revokeObjectURL(photo.src);
@@ -702,14 +659,14 @@ function showPhoto(d) {
     if (S.date !== d) return;
     message.textContent = '';
     const l = S.by[S.sel];
-    if (l?.previous) drawSnips(l);
-    if (l?.box && (S.origin || isIssue(l))) scrollToBox(l.box);
+    if (l) drawSnips(l);
+    if (l?.box) scrollToBox(l.box);
   };
   const unavailable = () => {
     if (S.date !== d) return;
     message.textContent = 'Photo unavailable. The transcribed page is still shown.';
     S.photoFailed = true;
-    if (S.by[S.sel]?.previous) drawSnips(S.by[S.sel]);
+    if (S.by[S.sel]) drawSnips(S.by[S.sel]);
   };
   photo.onerror = unavailable;
   S.photoFailed = false;
@@ -721,23 +678,21 @@ function showPhoto(d) {
     else unavailable();
   }).catch(unavailable);
 }
-
 async function signIn() {
   $('#inboxBtn').style.display = 'none';  // uploads need the Mac's tools
-  $('#early').parentElement.style.display = 'none';  // the copy holds the pages from 1 Apr only (header labels are flex, so not .hidden)
   const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.118.0');
   DB = createClient(SUPABASE, PUBLISHABLE_KEY);
   const { data: { session } } = await DB.auth.getSession();
   if (session && (await DB.rpc('is_pump_operator')).data === true) {
-    $('#snap').insertAdjacentHTML('beforebegin', '<a href="./">Dashboard</a><a href="finance.html">Finance</a>' +
+    $('#snap').insertAdjacentHTML('beforebegin', '<a href="./">Dashboard</a><a href="finance.html">Profit and finance</a>' +
       '<button id="signOut" title="Sign out on this device">Sign out</button>');
     $('#signOut').onclick = () => DB.auth.signOut().then(() => location.reload());
     return true;
   }
-  document.body.innerHTML = '<div class="login"><h2>Hisaab pages</h2><p class="muted">Ledger photos and udhar entries, for ' +
+  document.body.innerHTML = '<div class="login"><h2>Hisaab</h2><p class="muted">Ledger photos and udhar entries, for ' +
     'the pump\'s approved operator only.</p><input id="email" type="email" value="bansiwalafs@gmail.com" aria-label="Operator email">' +
     '<button id="sendLink" class="primary">Email me a login link</button>' +
-    `<p id="loginMsg" role="status">${session ? 'This account is not an approved operator.' : ''}</p><a href="./">← Dashboard</a></div>`;
+    `<p id="loginMsg" role="status">${session ? 'This account is not an approved operator.' : ''}</p><a href="./">Back to the dashboard</a></div>`;
   $('#sendLink').onclick = async () => {
     try { localStorage.setItem('hisaab_want', location.hash.slice(1)); } catch {}  // the day the link asked for
     const { error } = await DB.auth.signInWithOtp({ email: $('#email').value.trim(),
@@ -746,39 +701,117 @@ async function signIn() {
   };
   return false;
 }
-
 function remembered() {
   try { const d = localStorage.getItem('hisaab_want') || ''; localStorage.removeItem('hisaab_want'); return d; } catch { return ''; }
 }
-
-function optLabel(p) {
-  const items = (p.attention || 0) + (p.failed || 0) + (p.differs || 0);  // as the Review button counts them
-  const labels = [day(p.date), items ? items + ' to review' : p.disputed && 'Review',
-    p.new && 'New', p.notes && p.notes + (p.notes === 1 ? ' note' : ' notes'), !p.boxed && 'No boxes'];
-  return labels.filter(Boolean).join(' · ');
+let previousPhoto;
+function drawSnips(l) {
+  for(const button of $$('#detail [data-photo]')){
+    const prev=button.dataset.photo==='previous', box=prev?l.previous.box:l.box;
+    const target=button.querySelector('.snip');
+    if(!box){target.textContent='Not marked on the photo';continue;}
+    const failed=()=>{target.textContent='Photo unavailable'};
+    const paint=(src,img=$('#photo'))=>{
+      if(!src || !target.isConnected)return;
+      const [y,x,b,r]=box;
+      const width=Math.min(4000,Math.max(450,135000/Math.max(1,r-x)));
+      target.style.backgroundImage='url("'+src+'")';
+      target.style.backgroundSize=width+'px auto';
+      target.style.backgroundPosition=`calc(50% + ${(500-(x+r)/2)*width/1000}px) calc(50% + ${(500-(y+b)/2)*width*img.naturalHeight/img.naturalWidth/1000}px)`;
+      target.textContent='';
+    };
+    if (!prev) {
+      if ($('#photo').naturalWidth) paint($('#photo').src);
+      else if (S.photoFailed) failed();
+      continue;
+    }
+    const date=l.previous.date;
+    if(previousPhoto?.date!==date){
+      const old=previousPhoto;
+      if(old)old.url.then(url=>{if(HOSTED&&url)URL.revokeObjectURL(url)});
+      const url=HOSTED?DB.storage.from(BUCKET).download('photos/'+date+'.jpg')
+        .then(({data})=>data?URL.createObjectURL(data):null).catch(()=>null):Promise.resolve('/photo/'+date+'.jpg');
+      previousPhoto={date,url};
+    }
+    previousPhoto.url.then(src=>{
+      if(!src)return failed();
+      const img=new Image();
+      img.onload=()=>paint(src,img);
+      img.onerror=failed;
+      img.src=src;
+    });
+  }
+}
+function setZoom(z, ax, ay) {
+  const pane = $('#photoPane'), stage = $('#stage');
+  z = Math.min(5, Math.max(0.25, z));
+  ax ??= pane.clientWidth / 2;
+  ay ??= pane.clientHeight / 2;
+  const fx = (pane.scrollLeft + ax) / stage.offsetWidth, fy = (pane.scrollTop + ay) / stage.offsetHeight;
+  S.zoom = z;
+  stage.style.width = z * 100 + '%';
+  $('#zoomLabel').textContent = Math.round(z * 100) + '%';
+  pane.scrollLeft = fx * stage.offsetWidth - ax;
+  pane.scrollTop = fy * stage.offsetHeight - ay;
+}
+function fitPage() {
+  const pane = $('#photoPane'), img = $('#photo');
+  if (!img.naturalWidth) return;
+  setZoom(Math.min(1, pane.clientHeight / pane.clientWidth * img.naturalWidth / img.naturalHeight));
+  pane.scrollTo(0, 0);
 }
 
-function fillPicker() {
-  const months = {};
-  for (const p of S.index.filter(shown)) (months[p.date.slice(0, 7)] ||= []).push(p);
-  $('#pick').innerHTML = Object.entries(months).map(([m, ps]) =>
-    `<optgroup label="${new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}">` +
-    ps.map(p => `<option value="${p.date}">${esc(optLabel(p))}</option>`).join('') + '</optgroup>').join('');
-  if (S.date) $('#pick').value = S.date;
+function scrollToBox([y0, x0, y1, x1]) {
+  const pane = $('#photoPane'), stage = $('#stage');
+  if (!pane.offsetWidth) return;  // the photo is hidden
+  pane.scrollTo({ left: (x0 + x1) / 2000 * stage.offsetWidth - pane.clientWidth / 2,
+    top: (y0 + y1) / 2000 * stage.offsetHeight - pane.clientHeight / 2, behavior: 'smooth' });
 }
+
+function drawBoxes() {
+  const layer = $('#overlay');
+  layer.innerHTML = '';
+  for (const l of figureLines()) {
+    if (!l.box) continue;
+    const [y0, x0, y1, x1] = l.box, r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'title');
+    for (const [k, v] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 })) r.setAttribute(k, v);
+    r.dataset.place = l.place;
+    r.setAttribute('class', l.verdict + (l.place === S.sel ? ' sel' : ''));
+    t.textContent = `${entryTitle(l)} · ${entryValue(l)} · ${VERDICT[l.verdict]}`;
+    r.append(t);
+    layer.append(r);
+  }
+}
+
+const narrow = matchMedia('(max-width:900px)');
+function togglePhoto(show) {  // beside the day on a wide screen, over it on a phone
+  if (narrow.matches) document.body.classList.toggle('photoOpen', show);
+  else {
+    const hide = document.body.classList.toggle('noPhoto', show === undefined ? undefined : !show);
+    try { localStorage.setItem('hisaab_hide_photo', hide ? '1' : ''); } catch {}
+  }
+  const l = S.by[S.sel];
+  if (l?.box) scrollToBox(l.box);
+}
+
+// ---------- days ----------
+const noteCount = n => n ? Object.keys(n.lines).length + (n.note ? 1 : 0) : 0;
+const stamp = r => ({ updated: new Date(r.updated_at).toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 16),
+  by: r.updated_by });
+const savedAt = n => n.updated ? 'Saved ' + n.updated.replace('T', ' ') +
+  (n.by ? (n.by === 'mac viewer' ? ' on the Mac' : ' on the dashboard') : '') : '';
+const notesOf = p => HOSTED ? S.fb[p.date] : { lines: p.marks };
+const stateOf = p => HisaabModel.dayState(p, notesOf(p));
 
 async function loadIndex() {
   const j = await getJSON('/api/index');
   S.index = j.pages;
   S.bankCoverage = j.bank_coverage;
   S.sourceCoverage = j.source_coverage;
-  fillPicker();
-  const fy = j.pages.filter(p => p.date >= FY_START), unboxed = j.pages.filter(p => !p.boxed).length;
-  $('#snap').textContent = `${fy.filter(p => p.failed || p.differs || p.mismatches).length} of ${fy.length} pages with a mismatch since 1 Apr` +
-    `${unboxed ? ` · ${unboxed} without boxes` : ''} · data from ${j.pulled.replace('T', ' ')}`;
+  $('#snap').textContent = `Data from ${tidy(j.pulled.slice(0, 10))}, ${j.pulled.slice(11, 16)}`;
 }
 
-async function openPage(d, notice = '', target=null, origin=null) {
+async function openPage(d, notice = '', target=null) {
   const request = S.pageRequest = (S.pageRequest || 0) + 1;
   const status = $('#pageMessage');
   if (!S.index.some(p => p.date === d)) {
@@ -792,84 +825,372 @@ async function openPage(d, notice = '', target=null, origin=null) {
     if (p.date !== d) throw new Error('Published page date differs from requested date');
   } catch (e) {
     if (request === S.pageRequest) {
-      status.textContent = `Could not load ${day(d, true)}. Select the date again to retry.` +
+      status.textContent = `Could not load ${day(d, true)}. Choose the day again to retry.` +
         (S.date ? ` Still showing ${day(S.date, true)}.` : '');
-      if (S.date) $('#pick').value = S.date;
     }
     return;
   }
   if (request !== S.pageRequest) return;
-  S.date = d; S.page = p; S.sel = target; S.filter = 'all'; S.origin = origin;
-  S.fresh = true;
-  S.by = Object.fromEntries(p.lines.map(l => [l.place, l]));
+  S.date = d; S.page = p; S.sel = null; S.filter = 'all';
   history.replaceState(null, '', '#' + d);
-  $('#pick').value = d;
-  $('#goDate').value = d;
   status.textContent = notice;
+  renderDay();
   showPhoto(d);
-  drawBoxes();
-  renderSide();
-  renderDetail();
+  window.scrollTo(0, 0);
   $('#photoPane').scrollTo(0, 0);
-  $('#side').scrollTo(0, 0);
+  if (target) select(target);
 }
 
-function drawBoxes() {
-  prepareReview(S.page);
-  const svg = $('#overlay');
-  svg.innerHTML = '';
-  for (const l of S.page.lines) {
-    if (!l.box || l.item==='header') continue;
-    const [y0, x0, y1, x1] = l.box;
-    const r = document.createElementNS(NS, 'rect');
-    for (const [k, v] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 })) r.setAttribute(k, v);
-    r.dataset.place = l.place;
-    r.setAttribute('class', `s-${l.section} ${l.verdict}`);
-    const t = document.createElementNS(NS, 'title');
-    t.textContent = describe(l);
-    r.appendChild(t);
-    svg.appendChild(r);
+function step(dir) {
+  const next = S.index[S.index.findIndex(p => p.date === S.date) + dir];
+  if (next) openPage(next.date);
+}
+const earlierToCheck = () => S.index.findLast(p => p.date < S.date && p.date >= FY_START && stateOf(p) !== 'ok');
+
+function showCalendar(month = S.date.slice(0, 7)) {
+  const by = Object.fromEntries(S.index.map(p => [p.date, p])), months = [...new Set(S.index.map(p => p.date.slice(0, 7)))];
+  const at = months.indexOf(month), first = new Date(month + '-01T12:00:00'), count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const days = Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const box = $('#calendar'), check = days.filter(d => by[d] && stateOf(by[d]) !== 'ok').length;
+  const nav = (m, k, label) => `<button class="iconBtn" data-month="${m || ''}" aria-label="${label}" ${m ? '' : 'disabled'}>${icon(k)}</button>`;
+  box.innerHTML = `<div class="between">${nav(months[at - 1], 'left', 'Previous month')}<h2>${monthName(month)}</h2>${nav(months[at + 1], 'right', 'Next month')}</div>
+    <div class="month">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat((first.getDay() + 6) % 7)}
+    ${days.map(d => { const p = by[d], state = p && stateOf(p), said = { ok: 'nothing to check', warn: 'something to check', bad: 'something does not match' }[state];
+      return `<button data-day="${d}" ${p ? '' : 'disabled'} ${d === S.date ? 'aria-current="date"' : ''} aria-label="${day(d, true)}${p ? ', ' + said : ', no page'}">${+d.slice(8)}<i class="${p ? 'dot ' + state : ''}"></i></button>`; }).join('')}</div>
+    <div class="legend"><span><i class="dot ok"></i>Nothing to check</span><span><i class="dot warn"></i>Check</span><span><i class="dot bad"></i>Does not match</span></div>
+    <p class="muted" style="margin-top:10px">${check} day${check === 1 ? '' : 's'} to check this month</p>
+    <div class="actions"><button class="btn" data-latest>Latest day</button><button class="btn" data-shut>Close</button></div>`;
+  if (!box.open) box.showModal();
+}
+
+// ---------- one figure ----------
+function entryTitle(l) {
+  if (l.section === 'meter') return `${l.meter} ${kindOf(l).toLowerCase()}${l.line_no > 10 ? ' (second table)' : ''}`;
+  if (l.section === 'sales') return `${l.fuel} ${kindOf(l).toLowerCase()}${l.line_no > 2 ? ' (second rate)' : ''}`;
+  if (l.section === 'cash_flow') {
+    if (l.item === 'total') return 'Total in the box';
+    if (l.item === 'closing_cash' && counted() === l) return 'Closing cash, counted';
+    if (['other_in', 'other_out', 'repayment', 'salary', 'cash_picked'].includes(l.item)) return labelParts(l)[0] || kindOf(l);
+    return kindOf(l);
+  }
+  if (l.item === 'total') return { phonepe: 'PhonePe', card: 'HDFC card', udhar: 'Udhar', jama: 'Jama', kharcha: 'Kharcha' }[l.section]?.concat(' total') || 'Total';
+  return labelParts(l)[0] || kindOf(l) || l.section;
+}
+
+// The count is written as cash in hand when it is short of the sums; otherwise it is the closing cash itself.
+const counted = () => figureLines().find(l => l.item === 'cash_in_hand' && l.amount != null) || figureLines().find(l => l.item === 'closing_cash');
+
+// A label is what is written, then its translation in brackets. Udhar and jama lines go by the party's name.
+function labelParts(l) {
+  if (l.party) return [l.party, ''];
+  const m = /^(.*[\u0900-\u097F].*?)\s*\(([^()]*[A-Za-z]{3}[^()]*)\)\s*$/.exec(l.label || '');
+  return m ? [m[1], m[2]] : [l.label || '', ''];
+}
+
+function entryValue(l) {
+  if (l.section === 'meter') return val(l.reading ?? l.liters, 'L');
+  if (l.item === 'rate') return val(l.rate,'₹');
+  if (l.amount != null) return inr(l.amount);
+  return l.liters != null ? val(l.liters,'L') : n(l.reading);
+}
+
+function describe(l) {
+  return `${(SECTIONS.find(s => s[0] === l.section) || [, l.section])[1]}: ${entryTitle(l)} · ${entryValue(l)}`;
+}
+
+function sourceText(l) {  // under each figure: what it was checked against
+  const r = l.reason, ev = (l.evidence || []).find(e => e.title === r.title), src = (l.sources || []).map(i => S.page.sources[i]).find(s => s.name === r.title);
+  const other = ev?.value || (src?.other != null ? val(src.other, src.unit) : '');
+  if (l.verdict === 'ok') {
+    if (r.title === 'Worked out') return 'Worked out from confirmed figures';
+    if (r.title === 'Counted cash') return 'Counted, and the day’s sums give the same';
+    if (r.title === 'Previous day’s count') return 'Same as the last count';
+    if (r.title === 'IRAS sale') return 'IRAS ' + (/\d\d:\d\d/.exec(r.text)?.[0] || 'sale') + ((l.evidence || []).some(e => e.title === 'Customer Khata' && e.status === 'ok') ? ' and the khata' : '');
+    const later = l.pending && (l.evidence || []).some(e => e.title === 'Bank credit' && e.status === 'wait') ? ' · bank statement not loaded yet' : '';
+    return tidy(recordName(r.title) + (other ? ' ' + other : '') + (src?.status === 'shifted' ? ', across neighbouring days' : '') + later);
+  }
+  if (l.verdict === 'adds') return tidy(r.text && !r.text.startsWith('Expected') ? r.text : r.text ? 'Copied from the sales table' : 'Adds up');
+  if (l.verdict === 'paper') return l.section === 'note' ? '' : 'On paper only';
+  if (l.verdict === 'wait') return 'Waiting: ' + tidy(r.text || recordName(r.title) + ' not loaded for this day');
+  return problem(l);
+}
+
+// One plain sentence for a difference.
+function problem(l) {
+  const r = l.reason, ev = (l.evidence || []).find(e => e.title === r.title), src = (l.sources || []).map(i => S.page.sources[i]).find(s => s.name === r.title);
+  const number = ev?.value && Number(String(ev.value).replace(/[^\d.-]/g, '')), here = l.section === 'meter' ? l.reading : l.amount ?? l.liters;
+  if (r.title === 'Shortage') {
+    const m = /Counted ₹(-?[\d.,]+) minus sum of cash movements ₹(-?[\d.,]+)/.exec(r.text), [count, sum] = m ? m.slice(1).map(x => Number(x.replace(/,/g, ''))) : [];
+    if (m) return `${inr(Math.abs(count - sum))} ${count < sum ? 'short' : 'over'}: counted ${inr(count)}, the day’s sums give ${inr(sum)}${l.verdict === 'known' ? '. Same as the day before' : ''}${(c => c ? `. It was ${inr(+c[1])} the day before: ${inr(+c[2])} changed` : '')(/was ₹([\d.]+) the day before, so it changed by ₹([\d.]*\d)/.exec(r.text))}`;
+  }
+  if (r.title === 'Last closing' && l.previous) return `The last closing meter was ${val(l.previous.value, 'L')}`;
+  if (['PhonePe settlement', 'Previous day’s count', 'Counted cash'].includes(r.title) && number)
+    return `${recordName(r.title)} ${inr(number)}, this is ${inr(Math.abs(here - number))} ${here > number ? 'more' : 'less'}${l.verdict === 'known' ? '. Same difference as the day before' : ''}`;
+  if (src && src.other != null) return `${recordName(src.name)} ${val(src.other, src.unit)}, the page is ${sourceGap(src)}. ${tidy(r.text)}`.trim();
+  if (r.title === 'Sum') {
+    const m = /written (-?[\d.]+), sums to (-?[\d.]+)/.exec(r.text);
+    if (m) return `Written ${n(m[1])}, the entries add up to ${n(m[2])}`;
+  }
+  return tidy((ev?.value && !r.text.includes(ev.value) ? `${recordName(r.title)} ${ev.value}. ` : '') + r.text) || VERDICT[l.verdict];
+}
+
+function rowHtml(l, sum) {
+  const english = l.section === 'cash_flow' && entryTitle(l) !== labelParts(l)[0] ? '' : labelParts(l)[1], litres = ['udhar', 'jama'].includes(l.section) && l.liters != null && l.amount != null;
+  const what = [litres && [l.fuel_shown || l.fuel, n(l.liters) + ' L'].filter(Boolean).join(' '), english, l.section === 'kharcha' && l.category].filter(Boolean).join(' · ');
+  const how = sourceText(l), loud = ['bad', 'warn'].includes(l.verdict);
+  const sign = l.section === 'cash_flow' && SIGN[l.sign] ? `<i>${SIGN[l.sign]}</i>` : '';
+  return `<button class="row ${sum ? 'sum' : ''} ${l.place === S.sel ? 'current' : ''}" data-jump="${esc(l.place)}">${mark(l.verdict)}
+    <span class="name">${esc(entryTitle(l))}${what ? `<small>${esc(what)}</small>` : ''}${how ? `<small class="${loud ? 't-' + l.verdict : ''}">${esc(how)}</small>` : ''}</span>
+    <span class="amt">${sign}${esc(entryValue(l))}</span></button>`;
+}
+
+// ---------- the day ----------
+const cellHtml = l => l ? `<button class="cell ${l.place === S.sel ? 'current' : ''}" data-jump="${esc(l.place)}" aria-label="${esc(entryTitle(l))} ${esc(entryValue(l))}, ${VERDICT[l.verdict]}">${esc(l.section === 'meter' ? n(l.reading ?? l.liters) : l.item === 'rate' ? n(l.rate) : l.item === 'amount' ? inr(l.amount) : n(l.liters) || '–')}${mark(l.verdict)}</button>` : '';
+
+function meterCard(lines) {
+  const tables = [lines.filter(l => l.line_no <= 10), lines.filter(l => l.line_no > 10)].filter(t => t.length);
+  return tables.map((t, i) => {
+    const at = (name, item) => cellHtml(t.find(l => l.meter === name && l.item === item)), names = [...new Set([...t].sort((a, b) => a.col_no - b.col_no).map(l => l.meter))];
+    return card(i ? 'Meters, second table' : 'Meters', `<table class="grid"><thead><tr><th>Nozzle</th><th>Opening</th><th>Closing</th><th>Litres</th></tr></thead><tbody>
+      ${names.map(m => `<tr><th scope="row">${esc(m)}</th><td>${at(m, 'yesterday')}</td><td>${at(m, 'today')}</td><td>${at(m, 'diff')}</td></tr>`).join('')}</tbody></table>`);
+  }).join('');
+}
+
+function salesCard(lines) {
+  const columns = [...new Set(lines.map(l => l.line_no))].sort((a, b) => a - b);
+  const steps = [['liters_before_testing', 'Litres'], ['testing_liters', '− Testing'], ['sale_liters', '= Sold'], ['rate', '× Rate'], ['amount', '= Amount']];
+  return card('Sales', `<table class="grid"><thead><tr><th></th>${columns.map(c => `<th>${esc(lines.find(l => l.line_no === c).fuel || '')}${c > 2 ? ', second rate' : ''}</th>`).join('')}</tr></thead><tbody>
+    ${steps.filter(([item]) => lines.some(l => l.item === item)).map(([item, name]) => `<tr class="${item === 'amount' ? 'sum' : ''}"><th scope="row">${name}</th>${columns.map(c =>
+      `<td>${cellHtml(lines.find(l => l.line_no === c && l.item === item))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+}
+
+const card = (title, body, aside = '') => `<section class="card"><header><h2>${title}</h2><span class="muted">${aside}</span></header>${body}</section>`;
+
+function sheetHtml() {
+  const lines = figureLines().sort((a, b) => a.line_no - b.line_no || a.col_no - b.col_no), of = k => lines.filter(l => l.section === k);
+  if (S.filter !== 'all') {
+    const list = SECTIONS.flatMap(([k]) => of(k)).filter(l => GROUPS[S.filter][1].includes(l.verdict) && (l.section !== 'note' || S.filter === 'check'));
+    return card(GROUPS[S.filter][0], list.map(l => rowHtml(l)).join('') || '<p class="proof muted">Nothing here.</p>', `<button class="link" data-filter="all">Show the whole day</button>`);
+  }
+  return SECTIONS.map(([k, name]) => {
+    const own = of(k);
+    if (!own.length) return '';
+    if (k === 'meter') return meterCard(own);
+    if (k === 'sales') return salesCard(own);
+    if (k === 'note') return card(name, own.map(l => l.amount == null && l.reading == null && l.liters == null
+      ? `<button class="row" data-jump="${esc(l.place)}">${mark(l.verdict)}<span class="name">${esc(l.label || l.note || '')}</span><span></span></button>` : rowHtml(l)).join(''));
+    const entries = own.filter(l => l.item === 'entry').length;
+    return card(name, own.map(l => rowHtml(l, ['total', 'closing_cash', 'hsd_total'].includes(l.item))).join(''), entries ? `${entries} entr${entries === 1 ? 'y' : 'ies'}` : '');
+  }).join('');
+}
+
+const GROUPS = { check: ['Lines to check', ['bad', 'warn']], ok: ['Confirmed', ['ok']], paper: ['On paper only', ['adds', 'paper', 'known']], wait: ['Waiting for a record', ['wait']] };
+
+function headHtml() {
+  const { issues, counts } = S.review, lines = figureLines(), sum = f => lines.filter(f).reduce((t, l) => t + (l.amount || 0), 0);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0), close = lines.find(l => l.item === 'closing_cash'), count = counted(), earlier = !issues.length && earlierToCheck();
+  const cash = !close ? '–' : close.verdict === 'ok' ? '<span class="t-ok">Matches</span>' : (() => {
+    const text = problem(close), m = /₹[\d,.]+ (short|over)/.exec(text); return m ? `<span class="t-${close.verdict}">${m[0]}</span>` : `<span class="t-${close.verdict}">${VERDICT[close.verdict]}</span>`; })();
+  const rows = issues.map(x => {
+    const first = S.by[x.places[0]], title = first ? entryTitle(first) + (first.section === 'cash_flow' || first.section === 'meter' || first.section === 'sales' ? '' : ` ${entryValue(first)}`) : tidy(x.title.replace(/ · NIL$/, ' marked NIL (cleared)'));
+    const more = x.places.length > 1 ? ` (${x.places.length} lines)` : '', inside = `${icon(x.state, x.state)}<span><b>${esc(title)}</b>${more}<p>${esc(first ? problem(first) : tidy(x.text))}</p></span>`;
+    return first ? `<button class="issue" data-jump="${esc(first.place)}">${inside}${icon('right', 'paper')}</button>` : `<div class="issue">${inside}${x.mark ? `<button class="link" data-unmark="${esc(x.mark)}">Clear</button>` : ''}</div>`;
+  }).join('');
+  const groups = Object.entries(GROUPS).map(([k, [name, states]]) => [k, name, states.reduce((a, s) => a + counts[s], 0)]).filter(g => g[2]);
+  const tone = { check: counts.bad ? 'bad' : 'warn', ok: 'ok', paper: 'paper', wait: 'wait' };
+  return `<section class="card"><div class="head"><p class="muted">${day(S.date, true)}</p>
+    <h1>${issues.length ? `${issues.length} thing${issues.length === 1 ? '' : 's'} to check` : 'Nothing to check'}</h1>
+    <div class="stats"><div><span class="muted">Fuel sold</span><b>${inr(sum(l => l.section === 'sales' && l.item === 'amount'))}</b></div>
+      <div><span class="muted">Cash counted</span><b>${count ? inr(count.amount) : '–'}</b></div>
+      <div><span class="muted">Against sums</span><b>${cash}</b></div></div></div>${rows}
+    <div class="proof"><div class="bar" aria-hidden="true">${groups.map(([k, , c]) => `<i class="b-${tone[k]}" style="flex:${c}"></i>`).join('')}</div>
+    <div class="filters" role="group" aria-label="Show"><button data-filter="all" aria-pressed="${S.filter === 'all'}">All ${total}</button>${groups.map(([k, name, c]) =>
+      `<button data-filter="${k}" aria-pressed="${S.filter === k}">${mark(tone[k])}${name} ${c}</button>`).join('')}</div>
+    ${earlier ? `<div class="actions"><button class="btn" data-day="${earlier.date}">Go to ${day(earlier.date)}, the last day with something to check</button></div>` : ''}</div>
+    ${S.page.in_ledgers === false ? `<div class="proof">New page: stored as read, not in the ledgers yet.${HOSTED ? '' : ' Check it, then <button id="toLedgers">Add to ledgers</button>'}</div>` : ''}</section>`;
+}
+
+function renderDay() {
+  const p = S.page;
+  S.review = HisaabModel.review(p);
+  S.by = S.review.by;
+  $('#dateBtn').innerHTML = `<i class="dot ${S.review.issues.some(x => x.state === 'bad') ? 'bad' : S.review.issues.length ? 'warn' : 'ok'}"></i>${day(S.date)}${icon('down')}`;
+  const i = S.index.findIndex(x => x.date === S.date);
+  $('#prev').disabled = i <= 0;
+  $('#next').disabled = i >= S.index.length - 1;
+  const open = $('#records')?.open;
+  $('#sheet').innerHTML = headHtml() + `<div id="lines">${sheetHtml()}</div>` + recordsHtml(p);
+  if (open) $('#records').open = true;
+  drawBoxes();
+  if (S.sel) placeDetail();
+  $('#savePageNote').onclick = () => post({ note: $('#pageNote').value });
+  if ($('#toLedgers')) $('#toLedgers').onclick = () => addToLedgers(p.date);
+  const old = $('#reviewHistory');
+  if (old) old.ontoggle = () => old.open && showReviewHistory(p.date, old).catch(() => { old.querySelector('div').textContent = 'History unavailable.'; });
+}
+
+function select(place, from) {  // opens a figure where it stands; again, or from its own row, closes it
+  if (!S.by[place]) return;
+  const same = S.sel === place;
+  S.sel = same && from !== 'photo' ? null : place;
+  if (S.sel && S.filter !== 'all' && !$(`#lines [data-jump="${CSS.escape(place)}"]`)) S.filter = 'all';
+  const top = $(`#lines [data-jump="${CSS.escape(place)}"]`)?.getBoundingClientRect().top;
+  $$('.current').forEach(e => e.classList.remove('current'));
+  $$('#overlay .sel').forEach(e => e.classList.remove('sel'));
+  $('#detail')?.remove();
+  if (!S.sel) return;
+  if (!$(`#lines [data-jump="${CSS.escape(place)}"]`)) renderDay(); else placeDetail();
+  const row = $(`#lines [data-jump="${CSS.escape(place)}"]`), now = row.getBoundingClientRect().top;
+  if (from === 'row' && top != null) window.scrollBy(0, now - top);  // an open figure above it closed: keep the row still
+  else row.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+function placeDetail() {
+  const l = S.by[S.sel], row = $(`#lines [data-jump="${CSS.escape(S.sel)}"]`);
+  if (!row) return;
+  row.classList.add('current');
+  $(`#overlay [data-place="${CSS.escape(S.sel)}"]`)?.classList.add('sel');
+  (row.closest('.grid') || row).insertAdjacentHTML('afterend', `<div id="detail" role="region" aria-label="${esc(entryTitle(l))}">${detailHtml(l)}</div>`);
+  wireDetail(l);
+  drawSnips(l);
+  if (l.box) scrollToBox(l.box);
+}
+
+function clip(l, previous) {
+  const v = previous ? l.previous.value : l.section === 'note' ? null : entryValue(l);
+  return `<button class="clip" data-photo="${previous ? 'previous' : 'current'}"><div class="snip">Loading photo…</div>
+    <span><span class="muted">${previous ? `${day(l.previous.date)}, ${l.previous.physical ? 'counted' : 'closing'}` : 'Written here'}</span><strong>${previous ? val(v, l.section === 'meter' ? 'L' : '₹') : esc(v ?? '')}</strong></span></button>`;
+}
+
+const checkRow = (state, name, value, text) => `<div class="check">${mark(state)}<b>${esc(name)}</b><span>${esc(value || '')}</span>${text ? `<p>${esc(text)}</p>` : ''}</div>`;
+
+function detailHtml(l) {
+  const parts = [], nt = S.page.notes.lines?.[l.place] || {}, draft = S.drafts[`${S.date}/${l.place}`] || nt;
+  parts.push(`<div class="between"><b>${esc(entryTitle(l))}</b><span class="t-${l.verdict}">${VERDICT[l.verdict]}</span></div>`);
+  if (l.box || l.previous) parts.push(`<div class="crops" style="margin-top:10px">${l.previous ? clip(l, true) : ''}${clip(l, false)}</div>`);
+  const state = e => e.status === 'written' ? 'known' : e.title === 'Tea & food' && e.status === 'ok' ? 'paper' : e.status;
+  const checks = (l.evidence || []).map(e => {
+    const same = /^Page (.+) · source (.+)$/.exec(e.detail || '');  // equal figures need saying once
+    return same && same[1] === same[2] ? checkRow(state(e), recordName(e.title), tidy(same[2]), '') : checkRow(state(e), recordName(e.title), tidy(e.value), tidy(e.detail));
+  });
+  if (l.reason.title === 'Your review') checks.unshift(checkRow(l.verdict, 'Your review', '', l.reason.text));
+  if (l.previous && l.section === 'meter') checks.push(checkRow(l.previous.value === l.reading ? 'ok' : 'bad', 'Last closing meter', val(l.previous.value, 'L'), ''));
+  if (l.disputed?.length) checks.push(checkRow('warn', 'Two readings of the photo', '', Object.entries(l.models).map(([m, v]) => `${m}: ${Object.values(v).join(' / ')}`).join(' · ')));
+  const own = l.sources.map(i => S.page.sources[i]).filter(s => !l.evidence?.length && !l.previous && !['sales', 'meter'].includes(l.section));
+  parts.push(`<div class="panel"><h3>Checked against</h3>${checks.join('')}${own.map(s => comparison(s, true)).join('') ||
+    (checks.length ? '' : `<p class="muted">${l.reason.title === 'Worked out' ? 'Worked out from figures that other records confirm.' : l.math.length ? 'Only the sums below. Nothing outside the page records this figure.' : 'Nothing outside the page records this figure.'}</p>`)}</div>`);
+  if (l.math.length) parts.push('<div class="panel"><h3>The sum</h3>' + l.math.map(c => {
+    const linked = c.places.map(k => S.by[k]).filter(Boolean).sort((a, b) => a.line_no - b.line_no), trace = cashTrace(linked), others = linked.filter(x => x !== l);
+    const show = x => c.check.includes('litres add up') ? val(x.liters, 'L') : entryValue(x);
+    const op = l.item === 'diff' || l.item === 'sale_liters' ? ' − ' : l.item === 'amount' && l.section === 'sales' ? ' × ' : ' + ';
+    if (l.item === 'diff') others.sort((a, b) => (a.item === 'yesterday') - (b.item === 'yesterday'));
+    const text = trace || (others.length && others.length < 9 ? `${others.map(show).join(op)} ${c.failed ? '≠' : '='} ${show(l)}` : `${others.length} entries`);
+    return `<div class="check">${mark(c.failed && l.verdict === 'bad' ? 'bad' : 'ok')}<span class="formula" style="grid-column:2/-1;padding:0">${esc(text)}</span>${c.failed ? `<p>${esc(tidy(c.message || c.check))}</p>` : ''}</div>`;
+  }).join('') + '</div>');
+  const facts = [l.why && 'Settled on the photo: ' + l.why, l.fuel_by && l.fuel_by !== 'written' && `${l.fuel_shown}: ${FUEL_BY[l.fuel_by]}${l.fuel_note ? ` (${l.fuel_note})` : ''}`,
+    l.note, l.party && l.label && l.party !== l.label && `Written “${l.label}”`, S.page.boxed && !l.box && 'Not marked on the photo.'].filter(Boolean);
+  if (facts.length) parts.push(`<div class="panel">${facts.map(f => `<p class="muted">${esc(tidy(f))}</p>`).join('')}</div>`);
+  const crops = l.sources.map(i => S.page.sources[i]).filter(s => s.crop && !HOSTED && l.evidence?.length);
+  parts.push(...crops.map(s => `<img class="kcrop" loading="lazy" src="${esc(s.crop)}" alt="Khata row">`));
+  const cat = !l.category ? '' : `<label class="field">Category, ${CAT_BY[l.category_by] || ''}<select id="dCat">` +
+    (S.page.categories[l.category_group] || []).map(c => `<option${c === l.category ? ' selected' : ''}>${esc(c)}</option>`).join('') +
+    `<option value="__new">New category…</option>${l.category_by !== 'rule' ? '<option value="__auto">Back to automatic</option>' : ''}</select></label>` +
+    (l.label_written ? `<label class="tick"><input type="checkbox" id="dCatAll"${l.category_by === 'label' ? ' checked' : ''}>Use it for ${l.label_count === 1 ? 'the 1 line' : `all ${l.label_count} lines`} written “${esc(l.label_written)}”</label>` : '');
+  parts.push(`<div class="panel"><h3>Your check</h3><div class="seg">${Object.entries(STATUS).map(([k, t]) => `<button data-st="${k}" class="${draft.status === k ? 'on' : ''}" aria-pressed="${draft.status === k}">${t}</button>`).join('')}</div>
+    <label class="field">What the paper says<input id="dPaper" value="${esc(draft.paper || '')}"></label>
+    <label class="field">Note<textarea id="dNote" rows="2">${esc(draft.note || '')}</textarea></label>
+    <div class="actions"><span class="muted">${savedAt(nt)}</span>${nt.updated || nt.status || nt.note || nt.paper ? '<button class="btn" id="dClear">Clear</button>' : ''}<button class="btn primary" id="dSave">Save</button></div>${cat}</div>`);
+  return parts.join('');
+}
+
+function wireDetail(l) {
+  const key = `${S.date}/${l.place}`, now = () => ({ status: $('#detail .seg .on')?.dataset.st || '', paper: $('#dPaper').value, note: $('#dNote').value });
+  const keep = () => { S.drafts[key] = now(); };  // an unsaved answer survives opening another figure
+  $$('#detail .seg button').forEach(b => b.onclick = () => {
+    const on = !b.classList.contains('on');
+    $$('#detail .seg button').forEach(x => { x.classList.toggle('on', on && x === b); x.setAttribute('aria-pressed', String(on && x === b)); });
+    keep();
+  });
+  for (const f of [$('#dPaper'), $('#dNote')]) {
+    f.oninput = keep;
+    f.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#dSave').click(); };
+  }
+  $('#dSave').onclick = () => saveLine(l.place, now());
+  if ($('#dClear')) $('#dClear').onclick = () => saveLine(l.place, { status: '', paper: '', note: '' });
+  if ($('#dCat')) $('#dCat').onchange = e => {
+    let name = e.target.value;
+    if (name === '__new') name = (prompt('Name of the new category') || '').trim();
+    if (!name) { e.target.value = l.category; return; }
+    saveCategory(l.place, name === '__auto' ? '' : name, $('#dCatAll')?.checked ? 'label' : 'line');
+  };
+}
+
+// ---------- saving ----------
+let saveTimer;
+function setSave(text, bad) {
+  clearTimeout(saveTimer);
+  $('#saveState').textContent = text;
+  $('#saveState').className = bad ? 'bad' : '';
+  if (text === 'Saved') saveTimer = setTimeout(() => { $('#saveState').textContent = ''; }, 2500);
+}
+
+async function post(body) {
+  setSave('Saving…');
+  const started = S.page, date = S.date;
+  try {
+    const notes = HOSTED ? await saveFeedback(body) : (await getJSON('/api/note', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, ...body }) })).notes;
+    if (body.place) delete S.drafts[`${date}/${body.place}`];
+    const entry = S.index.find(p => p.date === date);
+    entry.notes = noteCount(notes);
+    entry.marks = notes.lines;
+    if (started === S.page) {
+      S.page.notes = notes;
+      redraw();
+    }
+    setSave('Saved');
+  } catch (e) {
+    setSave('Not saved: ' + e.message, true);
+  }
+}
+const saveLine = (place, rec) => post({ place, ...rec });
+
+function redraw() {  // the same place on the screen after a save
+  const top = window.scrollY;
+  renderDay();
+  window.scrollTo(0, top);
+}
+
+async function reloadPage() {
+  const date = S.date, p = await getJSON('/api/page?date=' + date);
+  if (date !== S.date) return;
+  S.page = p;
+  redraw();
+}
+
+async function saveCategory(place, category, scope) {
+  setSave('Saving…');
+  try {
+    if (HOSTED) await saveChoice(place, category, scope);
+    else await getJSON('/api/category', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: S.date, place, category, scope }) });
+    await reloadPage();
+    setSave('Saved');
+  } catch (e) {
+    setSave('Not saved: ' + e.message, true);
   }
 }
 
-function feedbackStale(note, line) {
-  if (!note?.stored) return note?.line_id != null && String(note.line_id) !== String(line.id);
-  return ['label', 'reading', 'liters', 'rate', 'amount'].some(k =>
-    String(note.stored[k] ?? '') !== String(line[k] ?? ''));
-}
-
+// ---------- every calculation and record of the day ----------
 function sourceGap(s) {
   if (s.status === 'uncovered' || s.page == null || s.other == null || s.diff == null) return '—';
   if (s.diff === 0) return 'Equal';
   return val(Math.abs(s.diff), s.unit) + (s.diff > 0 ? ' higher' : ' lower');
 }
-
 function sourceLabel(s) {
   return ({verified:'Matches', shifted:'Across dates', differs:'Differs', close:'Check context',
     estimated:'Estimate', uncovered:'Unverified'})[s.status] || 'Unverified';
 }
-
-function lineEvidence(l, sources) {
-  if (l.evidence?.length) return l.evidence.map(e=>`<small>${esc(e.title)} · ${esc(e.status)}</small>`).join('');
-  if (!l.sources.length) return '<small>No linked source</small>';
-  return l.sources.map(i => {
-    const s = sources[i];
-    const scope = s.places.length > 1 ? 'Group · ' : '';
-    return `<small class="tone-${s.status}">${scope}${sourceLabel(s)} · ${esc(s.name)}</small>`;
-  }).join('');
-}
-
-function figures(places, inDetail = false) {
-  const lines = places.map(place => S.by[place]).filter(Boolean);
-  return lines.map(l => {
-    const current = inDetail && l.place === S.sel;
-    return `<button class="figure" data-jump="${esc(l.place)}" data-places="${esc(l.place)}" ${current ? 'disabled' : ''}>
-      <span>${esc(describe(l))}${current ? ' · Selected' : ''}${l.disputed.length ? ' · Check reading' : ''}
-      ${lineEvidence(l, S.page.sources)}</span>${current ? '' : '›'}</button>`;
-  }).join('');
-}
-
-// Show only the written sequence. The existing check supplies the verdict.
 function cashTrace(lines) {
   if (lines.length < 3 || lines.some(l => l.section !== 'cash_flow' || l.amount == null)) return '';
   const rows = [...lines].sort((a, b) => a.line_no - b.line_no);
@@ -878,7 +1199,6 @@ function cashTrace(lines) {
   if (rows.slice(1, -1).some(l => !['+', '-'].includes(l.sign))) return '';
   return rows.map((l, i) => (i ? (l.sign === '-' ? '−' : l.sign) + ' ' : '') + inr(l.amount)).join(' ');
 }
-
 function needsFigureReview(c) {
   return c.places.some(place => {
     const line = S.by[place];
@@ -886,40 +1206,26 @@ function needsFigureReview(c) {
   });
 }
 
-function calculation(c, failed, expanded = false, inDetail = false) {
+function figures(places) {
+  return places.map(place => S.by[place]).filter(Boolean).map(l => `<button class="figure" data-jump="${esc(l.place)}">${esc(describe(l))}</button>`).join('');
+}
+
+function calculation(c, failed, expanded = false) {
   const linked = c.places.map(place => S.by[place]).filter(Boolean);
   const trace = linked.length === c.places.length ? cashTrace(linked) : '';
   if (trace) linked.sort((a, b) => a.line_no - b.line_no);
   const warning = !failed && needsFigureReview(c);
-  if (inDetail && trace && linked.at(-1).place === S.sel) expanded = true;
-  const lines = figures(linked.map(l => l.place), inDetail);
+  const lines = figures(linked.map(l => l.place));
   return `<details class="calc" ${expanded ? 'open' : ''}>
-    <summary data-places="${esc(c.places.join(' '))}"><b class="${failed ? 'tone-differs' : 'tone-verified'}">${failed ? 'Recheck' : 'Passed'}</b> · ${esc(c.check)}
+    <summary><b class="${failed ? 'tone-differs' : 'tone-verified'}">${failed ? 'Recheck' : 'Passed'}</b> · ${esc(c.check)}
       ${warning ? '<small class="tone-differs"> · Check linked figures</small>' : ''}</summary>
-    ${trace ? `<div class="equation">${failed ? 'Written on page · does not balance' : 'Written on page'}<br><strong>${esc(trace)}</strong></div>` : ''}
+    ${trace ? `<div class="formula">${failed ? 'Written on page · does not balance' : 'Written on page'}<br><strong>${esc(trace)}</strong></div>` : ''}
     ${failed ? `<p>${esc(c.message.startsWith(c.check + ': ') ? c.message.slice(c.check.length + 2) : c.message)}</p>` : ''}
     ${lines || '<p>No individual figures linked to this check.</p>'}</details>`;
 }
-
-function checksBox(p) {
-  const {failed, passed, skipped = []} = p.checks;
-  const flagged = [], remaining = [];
-  for (const c of passed) (needsFigureReview(c) ? flagged : remaining).push(c);
-  return `<section id="math" class="block"><h2>Page calculations</h2>
-    <p>Open a check to trace its figures. A correct sum can still include an incorrect entry.</p>
-    ${failed.map(c => calculation(c, true, true)).join('')}
-    ${flagged.length ? `<details open><summary>Passed with disputed readings or source differences (${flagged.length})</summary>
-      ${flagged.map(c => calculation(c, false)).join('')}</details>` : ''}
-    ${remaining.length ? `<details><summary>${flagged.length ? 'Other passed checks' : 'Passed checks'} (${remaining.length})</summary>
-      ${remaining.map(c => calculation(c, false)).join('')}</details>` : ''}
-    ${!failed.length && !passed.length ? '<p>No calculations checked.</p>' : ''}
-    ${skipped.length ? `<details><summary>${skipped.length} skipped · missing inputs</summary>${skipped.map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}
-    ${p.explained ? `<div class="explain">${esc(p.explained)}</div>` : ''}</section>`;
-}
-
 function comparison(s, detail = false) {
   const group = s.places.length > 1;
-  const lines = detail && !group ? '' : figures(s.places, detail);
+  const lines = detail && !group ? '' : figures(s.places);
   const why = [s.detail, shiftNote(s).replace(/^ · /, ''), s.status === 'estimated' && ST.estimated[1],
     s.status === 'uncovered' && 'There is not enough evidence to compare these figures.',
     group && 'This comparison covers several entries. Check each one separately.'].filter(Boolean);
@@ -933,13 +1239,26 @@ function comparison(s, detail = false) {
     ${detail && s.crop && !HOSTED ? `<img class="kcrop" loading="lazy" src="${esc(s.crop)}" alt="Khata row">` : ''}
   </article>`;
 }
-
 function sourceGroup(title, sources, open = false) {
   if (!sources.length) return '';
   return `<details ${open ? 'open' : ''}><summary>${title} (${sources.length})</summary>${sources.map(s => comparison(s)).join('')}</details>`;
 
 }
-
+function checksBox(p) {
+  const {failed, passed, skipped = []} = p.checks;
+  const flagged = [], remaining = [];
+  for (const c of passed) (needsFigureReview(c) ? flagged : remaining).push(c);
+  return `<section><h3>Calculations</h3>
+    <p>Open a check to trace its figures. A correct sum can still include an incorrect entry.</p>
+    ${failed.map(c => calculation(c, true, true)).join('')}
+    ${flagged.length ? `<details open><summary>Passed with disputed readings or source differences (${flagged.length})</summary>
+      ${flagged.map(c => calculation(c, false)).join('')}</details>` : ''}
+    ${remaining.length ? `<details><summary>${flagged.length ? 'Other passed checks' : 'Passed checks'} (${remaining.length})</summary>
+      ${remaining.map(c => calculation(c, false)).join('')}</details>` : ''}
+    ${!failed.length && !passed.length ? '<p>No calculations checked.</p>' : ''}
+    ${skipped.length ? `<details><summary>${skipped.length} skipped · missing inputs</summary>${skipped.map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}
+    ${p.explained ? `<div class="item">${esc(p.explained)}</div>` : ''}</section>`;
+}
 function bankEvidence(date, ranges, sources, pages = []) {
   const latestPage = pages.map(p => p.date).sort().pop();
   const page = latestPage ? `<div class="item"><b>Hisaab page received</b> · latest ${day(latestPage, true)}</div>` : '';
@@ -956,7 +1275,6 @@ function bankEvidence(date, ranges, sources, pages = []) {
     return `<div class="item"><b>${name}</b> · ${status}${latest ? ' · latest through ' + day(latest, true) : ''}</div>`;
   }).join('');
 }
-
 function bankCreditEvidence(credits) {
   if (!credits?.length) return '';
   return '<details><summary>Processor settlements and HDFC credits</summary>' + credits.map(c => {
@@ -980,7 +1298,6 @@ function bankCreditEvidence(credits) {
     return `<details><summary>${provider} · ${esc(c.ref)} · expected ${val(c.expected, '₹')}${report} · ${actual}</summary>${totals}${share}${locator}</details>`;
   }).join('') + '</details>';
 }
-
 function cardSettlementEvidence(pairs) {
   if (!pairs?.length) return '';
   return '<details><summary>Card settlements across two days</summary>' + pairs.map(pair => {
@@ -988,7 +1305,6 @@ function cardSettlementEvidence(pairs) {
     return rows + `<div class="item"><b>Two-day difference (page minus settlement)</b> · ${val(pair.difference, '₹')}</div>`;
   }).join('') + '</details>';
 }
-
 function sourceReading(s) {
   const amount = s.other == null ? '' : `source ${val(s.other, s.unit)}`;
   if (s.status === 'uncovered') return amount ? `${amount} · comparison unavailable` : 'comparison unavailable';
@@ -1035,7 +1351,6 @@ function cashFuelEvidence(evidence) {
   }).join('');
   return cashBox + '<details><summary>Fuel stock and tanker deliveries</summary>' + stockRows + delivery + '</details>';
 }
-
 function billEvidence(bills) {
   if (!bills?.length) return '';
   return '<details><summary>Customer bill rows</summary>' + bills.map(b => {
@@ -1051,7 +1366,6 @@ function billEvidence(bills) {
       `${reference}</div>`;
   }).join('') + '</details>';
 }
-
 function sourcesBox(p) {
   const iras = p.iras || [];  // pages published before 2 Nov have none
   const evidence = bankEvidence(p.date, S.bankCoverage, S.sourceCoverage, S.index) +
@@ -1067,7 +1381,7 @@ function sourcesBox(p) {
       ${figures(r.entries.flatMap(s => s.places))}</details>`;
   }).join('');
   const flags = iras.filter(x => x.status !== 'verified').length;
-  return `<section class="block" id="sources"><h2>Source checks</h2>
+  return `<section><h3>Comparisons with other records</h3>
     <p>Higher and lower refer to the page figure. A match can include rounding.</p>
     ${!p.sources.length ? '<p>No source comparisons supplied.</p>' : ''}
     ${sourceGroup('Differences', byStatus('differs'), true)}
@@ -1077,10 +1391,9 @@ function sourcesBox(p) {
     ${sourceGroup('Matches', byStatus('verified'))}
     ${iras.length ? `<details ${flags ? 'open' : ''}><summary>IRAS internal checks · ${flags} to review</summary>
       ${iras.map(x => `<p><b>${sourceLabel(x)}</b> · ${esc(x.text)}</p>`).join('')}</details>` : ''}
-    <div id="records"><h3>Supporting records</h3>${breakdown}${evidence}${p.others.map(o => `<p>${esc(o)}</p>`).join('')}</div>
+    <div><h3>Supporting records</h3>${breakdown}${evidence}${p.others.map(o => `<p>${esc(o)}</p>`).join('')}</div>
   </section>`;
 }
-
 async function showReviewHistory(date, box) {
   const body = box.querySelector('div');
   body.textContent = 'Loading history…';
@@ -1098,523 +1411,29 @@ async function showReviewHistory(date, box) {
   }).join('');
 }
 
-function pageNoteBox(p) {
-  return `<div class="box pnote"><textarea id="pageNote" rows="2" placeholder="Your note on this page">${esc(p.notes.note || '')}</textarea>` +
-    `<div class="pnrow"><span class="muted">${p.notes.note ? savedAt(p.notes) : ''}</span>` +
-    '<button id="savePageNote">Save page note</button></div></div>';
+function recordsHtml(p) {
+  const from = p.provenance || {};
+  const origin = [from.date_written && `Date on paper ${from.date_written}`, from.read_models?.length && `Read by ${from.read_models.join(', ')}`,
+    from.read_at && `Read ${timestamp(from.read_at)} IST`, from.checked_at && `Checked ${timestamp(from.checked_at)} IST`].filter(Boolean);
+  return `<section class="card"><details class="more" id="records"><summary>All calculations and records of this day</summary>${checksBox(p)}${sourcesBox(p)}
+      ${origin.length ? `<details><summary>How the page was read</summary>${origin.map(t => `<div class="item">${esc(t)}</div>`).join('')}</details>` : ''}
+      ${HOSTED ? '<details id="reviewHistory"><summary>Review history</summary><div></div></details>' : ''}</details></section>
+    <section class="card"><div class="proof" style="border:0"><label class="field" style="margin:0">Your note on this page<textarea id="pageNote" rows="2">${esc(p.notes.note || '')}</textarea></label>
+      <div class="actions"><span class="muted">${p.notes.note ? savedAt(p.notes) : ''}</span><button class="btn" id="savePageNote">Save note</button></div></div></section>`;
 }
 
-const reviewLabel = {ok:'Checked', bad:'Mismatch', warn:'Review', wait:'Pending', written:'As written'};
-const isIssue = l => ['warn','bad'].includes(l.verdict);
-const isPending = l => l.verdict === 'wait' || l.evidence?.some(e => e.status === 'wait');
-const queue = () => S.order.filter(place => {
-  const line = S.by[place];
-  return S.filter === 'review' ? isIssue(line) : S.filter === 'pending' ? isPending(line) : true;
-});
-
-function entryTitle(l) {
-  if (l.section === 'meter') {
-    const title = {today:'closing', yesterday:'opening', diff:'dispensed'}[l.item];
-    return [l.meter, title, l.line_no > 10 ? '· after rate change' : ''].join(' ').trim();
-  }
-  if (l.section === 'sales') return [l.fuel, kindOf(l), l.line_no > 2 ? '· second rate' : ''].join(' ').trim();
-  if (l.section === 'cash_flow') {
-    if (l.item === 'total') return 'Cash subtotal';
-    if (l.item === 'other_in' && l.evidence?.some(e=>e.title==='Additive sale')) return 'Additive sales';
-    if (!['other_in','other_out'].includes(l.item)) return kindOf(l);
-  }
-  return l.party || l.label || kindOf(l) || l.section;
-}
-
-function entryValue(l) {
-  if (l.section === 'meter') return val(l.reading ?? l.liters, 'L');
-  if (l.item === 'rate') return val(l.rate,'₹') + '/L';
-  if (l.amount != null) return inr(l.amount);
-  return l.liters != null ? val(l.liters,'L') : n(l.reading);
-}
-
-// An equation belongs to its result. Inputs keep their own independent source checks.
-function resultPlaces(check, by) {
-  const lines = check.places.map(k => by[k]).filter(Boolean);
-  if (check.check === 'missing') return check.places;
-  if (check.check.includes('today - yesterday')) return lines.filter(l => l.item === 'diff').map(l => l.place);
-  if (check.check.includes('₹3 daily')) return lines.filter(l => l.item === 'amount').map(l => l.place);
-  if (check.check.includes('deducted =')) {
-    const cash = lines.filter(l=>l.section==='cash_flow');
-    return (cash.length ? cash : lines.slice(0,1)).map(l=>l.place);  // nothing deducted: the total itself is marked
-  }
-  if (check.check.includes('amount in cash flow') || check.check.includes('yesterday =') ||
-      check.check.startsWith('opening cash =')) return [];
-  return lines.length ? [lines[0].place] : [];
-}
-
-function prepareReview(p) {
-  const lines = p.lines.filter(l => l.item !== 'header');
-  const sortKey = l => l.section === 'meter'
-    ? (l.line_no>10?10:0) + ['yesterday','today','diff'].indexOf(l.item)
-    : 20 + SECTIONS.findIndex(([key])=>key===l.section);
-  lines.sort((a,b)=>sortKey(a)-sortKey(b)||a.line_no-b.line_no||a.col_no-b.col_no);
-  S.order = lines.map(l=>l.place);
-  for (const l of p.lines) l.math = [];
-  for (const [checks, failed] of [[p.checks.failed,true],[p.checks.passed,false]]) {
-    for (const c of checks) for (const place of resultPlaces(c,S.by)) {
-      if (S.by[place]) S.by[place].math.push({...c,failed});
-    }
-  }
-  for (const l of p.lines) {
-    const direct = l.sources.map(i=>p.sources[i])  // a group can't verify one entry; one that differs marks its first
-      .filter(s=>s.places.length===1 || s.status==='differs' && s.places[0]===l.place);
-    const prev = l.previous, current = l.section==='meter' ? l.reading : l.amount;
-    const opening = (l.item==='yesterday' && l.line_no===2) || l.item==='opening_cash';
-    const checks = l.evidence || [];
-    let states = checks.map(e=>e.status);
-    if (opening) {
-      states = [prev?.value == null || current == null ? 'wait' : current === prev.value ? 'ok' :
-        states.includes('written') ? 'written' : 'bad'];  // written: the same old cash difference as the day before
-    } else if (!checks.length && !['meter','sales','udhar'].includes(l.section)) {
-      states = direct.map(s=>({verified:'ok',differs:'bad',uncovered:'wait'})[s.status] || 'warn');
-    }
-    if (l.math.length) states.push(l.math.some(c=>c.failed)?'bad':'ok');
-    const note = p.notes.lines?.[l.place];
-    if (l.disputed?.length || feedbackStale(note,l) || ['differs','to_check'].includes(note?.status)) states.push('warn');
-    const partial = states.includes('wait') && states.includes('ok');
-    l.verdict = ['bad','warn','wait','ok','written'].find(st=>states.includes(st)) || 'wait';
-    l.caption = opening && l.verdict==='ok'?'Exact match':partial && l.verdict==='wait'?'Partly checked':
-      l.verdict==='ok' && !checks.length && l.math.length?'Math correct':reviewLabel[l.verdict];
-  }
-}
-
-function entryRow(l, label) {
-  return `<button class="entryRow ${l.place===S.sel?'current':''}" data-jump="${esc(l.place)}">
-    <span>${esc(label || entryTitle(l))}</span><b>${esc(entryValue(l))}</b>
-    <span class="signal ${l.verdict}" aria-label="${l.caption}" title="${l.caption}">${icon(l.verdict==='written'?'wait':l.verdict)}</span>${icon('right')}</button>`;
-}
-
-function evidenceRow(e) {
-  return `<div class="finding"><div class="between"><b>${esc(e.title)}</b><span class="signal ${e.status}">${esc(e.value || reviewLabel[e.status])} ${icon(e.status==='written'?'wait':e.status)}</span></div>
-    <div class="muted">${esc(e.detail)}</div></div>` +
-    (e.inputs||[]).filter(k=>S.by[k]).map(k=>entryRow(S.by[k])).join('');
-}
-
-function renderQueue() {
-  const lines = S.order.map(k=>S.by[k]);
-  const findings = S.page.findings||[];
-  const issues = lines.filter(isIssue).length + findings.filter(e=>['bad','warn'].includes(e.status)).length;
-  $('#flag').innerHTML = icon('warn')+`<span>Review</span> ${issues}`;
-  $('#flag').classList.toggle('clear', !issues);
-  const filters = [['all','All',lines.length],['review','Review',issues],['pending','Pending',lines.filter(isPending).length]];
-  $('#filter').innerHTML = filters.map(([k,label,count])=>`<button data-filter="${k}" aria-pressed="${S.filter===k}">${label} ${count}</button>`).join('');
-  let section = '';
-  const html = queue().map(key=>{
-    const l=S.by[key];
-    const heading = section===l.section?'':`<h3>${esc(SECTIONS.find(([k])=>k===l.section)?.[1]||l.section)}</h3>`;
-    section=l.section;
-    return heading+entryRow(l);
-  }).join('');
-  const pageFlags = findings.filter(e=>S.filter==='all'||(S.filter==='review'?['bad','warn'].includes(e.status):e.status==='wait'));
-  $('#queue').innerHTML = pageFlags.map(evidenceRow).join('') + (html||'<p class="muted">No entries in this group.</p>');
-}
-
-function openList(filter='all') {
-  S.filter=filter;
-  renderQueue();
-  $('#side').inert=false;
-  $('#side').classList.add('onTop');
-  $('#detail').inert=true;
-  $('#side').scrollTop=0;
-  $('#closeList').focus({preventScroll:true});
-}
-
-function closeList() {
-  $('#side').classList.remove('onTop');
-  $('#side').inert=!!S.sel;
-  $('#detail').inert=false;
-}
-
-function clip(l,previous) {
-  const v=previous?l.previous.value:(l.section==='meter'?l.reading:l.amount);
-  const date=previous?l.previous.date:S.date;
-  const label=previous?(l.previous.physical?'Count':'Closing'):'Opening';
-  return `<button class="clip" data-photo="${previous?'previous':'current'}">
-    <div class="snip">Loading photo…</div><span><small>${day(date)} · ${label}</small>
-    <strong>${val(v,l.section==='meter'?'L':'₹')}</strong></span></button>`;
-}
-
-// Keep at most one earlier photo in memory. Never store a private image in the public HTML.
-let previousPhoto;
-function drawSnips(l) {
-  for(const button of $$('#detail [data-photo]')){
-    const prev=button.dataset.photo==='previous', box=prev?l.previous.box:l.box;
-    const target=button.querySelector('.snip');
-    if(!box){target.textContent='Not marked on the photo';continue;}
-    const failed=()=>{target.textContent='Photo unavailable'};
-    const paint=(src,img=$('#photo'))=>{
-      if(!src || !target.isConnected)return;
-      const [y,x,b,r]=box;
-      const width=Math.min(4000,Math.max(450,135000/Math.max(1,r-x)));
-      target.style.backgroundImage='url("'+src+'")';
-      target.style.backgroundSize=width+'px auto';
-      target.style.backgroundPosition=`calc(50% + ${(500-(x+r)/2)*width/1000}px) calc(50% + ${(500-(y+b)/2)*width*img.naturalHeight/img.naturalWidth/1000}px)`;
-      target.textContent='';
-    };
-    if (!prev) {
-      if ($('#photo').naturalWidth) paint($('#photo').src);
-      else if (S.photoFailed) failed();
-      continue;
-    }
-    const date=l.previous.date;
-    if(previousPhoto?.date!==date){
-      const old=previousPhoto;
-      if(old)old.url.then(url=>{if(HOSTED&&url)URL.revokeObjectURL(url)});
-      const url=HOSTED?DB.storage.from(BUCKET).download('photos/'+date+'.jpg')
-        .then(({data})=>data?URL.createObjectURL(data):null).catch(()=>null):Promise.resolve('/photo/'+date+'.jpg');
-      previousPhoto={date,url};
-    }
-    previousPhoto.url.then(src=>{
-      if(!src)return failed();
-      const img=new Image();
-      img.onload=()=>paint(src,img);
-      img.onerror=failed;
-      img.src=src;
-    });
-  }
-}
-
-function entryDetails(l) {
-  const previous=l.previous;
-  const compare=previous && previous.value!=null && (l.reading??l.amount)!=null;
-  const parts=[];
-  if(compare){
-    const gap=(l.reading??l.amount)-previous.value, carried=gap && l.verdict==='written', state=!gap?'ok':carried?'wait':'bad';
-    parts.push(`<div class="between cap"><b>Compare handwriting</b><small>Tap to open</small></div>
-      <div class="crops">${clip(l,true)}${clip(l,false)}</div>
-      <div class="verdict ${state}">${icon(state)}${val(Math.abs(gap),l.section==='meter'?'L':'₹')} ${gap?(gap>0?'higher':'lower'):'difference'}${carried?', the same as the day before':''}</div>`);
-  }
-  const checks=(l.evidence||[]).filter(e=>!compare||l.item!=='opening_cash');
-  if(checks.length)parts.push('<h3>Verification</h3>'+checks.map(evidenceRow).join(''));
-  if(l.math.length){
-    parts.push('<h3>Calculation</h3>');
-    for(const c of l.math){
-      const linked=c.places.map(k=>S.by[k]).filter(Boolean);
-      const trace=cashTrace(linked);
-      const operands=linked.filter(x=>x!==l);
-      const op=l.item==='diff'||l.item==='sale_liters'?' − ':l.item==='liters_before_testing'?' + ':'';
-      if(op && operands.length===2)parts.push(`<div class="formula">${operands.map(x=>esc(entryValue(x))).join(op)} = ${esc(entryValue(l))} written</div>`);
-      if(l.section==='sales' && l.item==='amount'){
-        const sale=linked.find(x=>x.item==='sale_liters' && x.line_no===l.line_no);
-        const rate=linked.find(x=>x.item==='rate' && x.line_no===l.line_no);
-        if(sale && rate)parts.push(`<div class="formula">${n(sale.liters)} L × ${inr(rate.rate)} = ${inr(sale.liters*rate.rate)}</div>`);
-      }
-      if(trace)linked.sort((a,b)=>a.line_no-b.line_no);
-      const state=c.failed?'bad':'ok';
-      parts.push(`<div class="verdict ${state}">${icon(state)}${esc(c.message||c.check)}</div>`);
-      if(trace)parts.push(`<div class="formula">Written on page<br>${esc(trace)}</div>`);
-      for(const input of linked.filter(x=>x!==l))parts.push(entryRow(input,(SIGN[input.sign]||'')+' '+entryTitle(input)));
-    }
-  }
-  if(l.section==='meter' && l.item!=='header'){
-    const others=S.order.map(k=>S.by[k]).filter(x=>x.section==='meter'&&x.line_no===l.line_no);
-    if(others.length)parts.push('<h3>All nozzles</h3>'+others.map(x=>entryRow(x,x.meter)).join(''));
-  }
-  const secondary=l.sources.map(i=>S.page.sources[i]).filter(s=>!checks.length&&!compare||s.crop&&!HOSTED);
-  if(secondary.length)parts.push('<details><summary>Supporting records</summary>'+secondary.map(s=>s.crop&&!HOSTED?
-    `<img class="kcrop" src="${esc(s.crop)}" alt="Khata row">`:comparison(s,true)).join('')+'</details>');
-  if(!parts.length)parts.push('<p class="muted">No independent check available for this entry.</p>');
-  return parts.join('');
-}
-
-function firstEntry() {  // a day opens on its first problem, or on its first number when there is none
-  return S.order.find(k => isIssue(S.by[k])) || S.order[0] || null;
-}
-
-function renderSide() {
-  if (S.fresh) {
-    trail.length=0;
-    if(!S.by[S.sel]) S.sel=firstEntry();
-    S.fresh=false;
-  }
-  renderQueue();
-  $('#listTitle').textContent=day(S.date,true);
-  closeList();
-
-  const p = S.page, L = p.lines;
-  const boxed = L.filter(l => l.box).length, photo = L.filter(l => l.resolution === 'photo').length;
-  let h = `<h2>${day(p.date, true)}</h2><div class="meta">${p.register === 'feb-mar' ? 'MS + HSD register (Feb–Mar)' : 'HSD + MS register'}` +
-    ` · ${L.length} lines · ${p.boxed ? boxed + ' boxed on the photo' : 'boxes not located yet'}${photo ? ` · ${photo} settled on the photo` : ''}</div>`;
-  if (p.in_ledgers === false) h += '<div class="newpage">🆕 New page: stored as read, not in the ledgers yet.' +
-    (HOSTED ? '</div>' : ' Check it, then <button id="toLedgers">Add to ledgers</button></div>');
-  const supporting = checksBox(p) + sourcesBox(p);
-  h += '<details id="support"><summary>Calculations and supporting records</summary>' + supporting + '</details>';
-  const provenance = p.provenance || {};
-  const references = [
-    provenance.date_written && `Date on paper ${provenance.date_written}`,
-    provenance.read_models?.length && `Read by ${provenance.read_models.join(', ')}`,
-    provenance.read_at && `Read ${timestamp(provenance.read_at)} IST`,
-    provenance.checked_at && `Checked ${timestamp(provenance.checked_at)} IST`,
-  ].filter(Boolean);
-  if (references.length) h += '<details class="box"><summary>Page source</summary>' +
-    references.map(text => `<div class="item">${esc(text)}</div>`).join('') + '</details>';
-  h += pageNoteBox(p);
-  if (HOSTED) h += '<details class="box" id="reviewHistory"><summary>Review history</summary><div></div></details>';
-  $('#content').innerHTML = h;
-  const historyBox = $('#reviewHistory');
-  if (historyBox) historyBox.ontoggle = () => {
-    if (historyBox.open) showReviewHistory(p.date, historyBox).catch(() => {
-      historyBox.querySelector('div').textContent = 'History unavailable.';
-    });
-  };
-  if ($('#savePageNote')) $('#savePageNote').onclick = savePageNote;
-  if ($('#toLedgers')) $('#toLedgers').onclick = () => addToLedgers(p.date);
-  if (S.sel) $$(`[data-place="${CSS.escape(S.sel)}"]`).forEach(e => e.classList.add('sel'));
-}
-
-function updateNavigation() {
-  const group=queue(), i=group.indexOf(S.sel);
-  $('#back').disabled=!trail.length && !S.origin && i<=0;
-  $('#back').textContent=trail.length||S.origin?'‹ Back':'‹ Previous';
-  $('#seq').innerHTML=icon('list')+' '+(i+1)+' / '+group.length;
-  $('#forward').textContent=i+1>=group.length?'Overview':'Next ›';
-}
-
-function renderDetail() {
-  const el = $('#detail'), l = S.sel && S.by[S.sel];
-  if (!l) trail.length = 0;
-  el.hidden = !l;
-  $('#side').inert = !!l;
-  if (!l) { el.replaceChildren(); return; }
-  const sec = (SECTIONS.find(s => s[0] === l.section) || [, l.section])[1];
-  const nt = S.page.notes.lines?.[l.place] || {}, facts = [];
-  facts.push(entryDetails(l));
-  if (l.why) facts.push(`<div>📷 Settled on the photo: ${esc(l.why)}</div>`);
-  if (l.fuel_by && l.fuel_by !== 'written') facts.push(`<div>⛽ ${l.fuel_shown}: ${esc(FUEL_BY[l.fuel_by])}${l.fuel_note ? ` (${esc(l.fuel_note)})` : ''}</div>`);
-  if (l.disputed.length) facts.unshift(`<h3>Conflicting readings</h3><div>The models disagree on ${esc(l.disputed.join(', '))}.</div>` +
-    Object.entries(l.models).map(([m, v]) => `<p><strong>${esc(m)}</strong> · ${esc(Object.values(v).join(' / '))}</p>`).join(''));
-  if (S.page.boxed && !l.box) facts.push('<div class="muted">⌀ Not found on the photo.</div>');
-  const catBy = `<span class="muted">${l.category_by === 'rule' ? 'automatic' : CAT_BY[l.category_by]?.replace('Your category', 'your choice')}</span>`;
-  const cat = !l.category ? '' : '<div class="catrow"><span>Category</span><select id="dCat">' +
-    (S.page.categories[l.category_group] || []).map(c => `<option${c === l.category ? ' selected' : ''}>${esc(c)}</option>`).join('') +
-    '<option value="__new">+ New category…</option>' + (l.category_by !== 'rule' ? '<option value="__auto">Back to automatic</option>' : '') +
-    '</select>' + (l.label_written ? `<label><input type="checkbox" id="dCatAll"${l.category_by === 'label' ? ' checked' : ''}> all ` +
-    `${l.label_count} line${l.label_count === 1 ? '' : 's'} written “${esc(l.label_written)}”</label>` : '') +
-    catBy + '</div>';
-  const saved = `<span class="muted">${savedAt(nt)}</span>`;
-  const opening=l.item==='yesterday'||l.item==='opening_cash';
-  const exact=opening && l.caption==='Exact match';
-  const description=exact ? (l.previous.physical?'Matches the previous physical count.':'Exactly matches the previous written closing.') :
-    opening && !l.previous && l.line_no<=2 ? 'Previous reading unavailable. No match assumed.' :
-    l.section==='udhar' ? [l.fuel_shown||l.fuel,l.liters!=null?n(l.liters)+' L':'',l.label,l.note].filter(Boolean).join(' · ') :
-    l.note || (l.section==='cash_flow' && l.label && l.label!==entryTitle(l) && !/^rs\.?$/i.test(l.label) ? l.label : '');
-  el.innerHTML = `<div class="between"><span class="kicker">${esc(l.section==='meter'?({today:'Closing meters',yesterday:'Opening meters',diff:'Meter differences'})[l.item]:sec)}</span>
-    <span class="badge ${l.verdict}">${icon(l.verdict==='written'?'wait':l.verdict)}${l.caption}</span></div>
-    <h1>${esc(entryTitle(l))}</h1><div class="big">${esc(entryValue(l))}</div>
-    ${description?`<p class="note">${esc(description)}</p>`:''}
-    ${feedbackStale(nt,l)?'<p class="verdict warn">This entry changed after your last review.</p>':''}
-    <div class="facts">${facts.join('')}</div>`;
-  el.scrollTop=0;
-  if(l.previous)drawSnips(l);
-  $('#inspect').disabled=!l.box;
-  $('#inspect').onclick=()=>{
-    if(photoSize.shut)togglePhoto();
-    if($('#marks').getAttribute('aria-pressed')==='false')$('#marks').click();
-    setZoom(S.zoom>1?1:Math.min(4,520/(l.box[3]-l.box[1])));
-    scrollToBox(l.box);
-  };
-  updateNavigation();
-  el.insertAdjacentHTML('beforeend', `<details id="decision" ${nt.note||nt.paper||nt.status?'open':''}>
-    <summary>Your decision${nt.status?' · '+STATUS[nt.status]:''}</summary>${cat}</details>`);
-  $('#decision').insertAdjacentHTML('beforeend', `<div class="review"><div class="seg">${Object.entries(STATUS).map(([k, t]) =>
-      `<button data-st="${k}" class="${nt.status === k ? 'on p-' + k : ''}">${t}</button>`).join('')}</div>` +
-    `<input id="dPaper" placeholder="Paper says…" value="${esc(nt.paper || '')}">` +
-    `<textarea id="dNote" rows="2" placeholder="Your note on this line">${esc(nt.note || '')}</textarea>` +
-    `<div class="drow">${saved}<button id="dClear">Clear</button><button id="dSave" class="primary">Save</button></div></div>`);
-  let status = nt.status || '';
-  $$('#detail .seg button').forEach(b => b.onclick = () => {
-    status = status === b.dataset.st ? '' : b.dataset.st;
-    $$('#detail .seg button').forEach(x => { x.className = x.dataset.st === status ? 'on p-' + status : ''; });
-  });
-  $('#dSave').onclick = () => saveLine(l.place, { status, paper: $('#dPaper').value, note: $('#dNote').value });
-  $('#dClear').onclick = () => saveLine(l.place, { status: '', paper: '', note: '' });
-  if ($('#dCat')) $('#dCat').onchange = e => {
-    let name = e.target.value;
-    if (name === '__new') name = (prompt('Name of the new category') || '').trim();
-    if (name === '__new' || (!name && e.target.value === '__new')) { e.target.value = l.category; return; }
-    saveCategory(l.place, name === '__auto' ? '' : name, $('#dCatAll')?.checked ? 'label' : 'line');
-  };
-  for (const f of [$('#dPaper'), $('#dNote')]) f.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#dSave').click(); };
-}
-
-function setSave(text, bad) {
-  $('#saveState').textContent = text;
-  $('#saveState').className = bad ? 'bad' : 'muted';
-}
-
-async function post(body) {
-  setSave('Saving…');
-  try {
-    const started=S.page;
-    const notes = HOSTED ? await saveFeedback(body) : (await getJSON('/api/note', { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: S.date, ...body }) })).notes;
-    if (started !== S.page) { setSave('Saved'); return; }
-    S.page.notes = notes;
-    drawBoxes();
-    const entry = S.index.find(p => p.date === S.date);
-    entry.notes = noteCount(notes);
-    fillPicker();
-    const top = $('#side').scrollTop;
-    renderSide();
-    renderDetail();
-    $('#side').scrollTop = top;
-    setSave('Saved');
-  } catch (e) {
-    setSave('Not saved: ' + e.message, true);
-  }
-}
-const saveLine = (place, rec) => post({ place, ...rec });
-
-async function reloadPage() {
-  const p = await getJSON('/api/page?date=' + S.date), top = $('#side').scrollTop;
-  S.page = p;
-  S.by = Object.fromEntries(p.lines.map(l => [l.place, l]));
-  drawBoxes();
-  renderSide();
-  renderDetail();
-  $('#side').scrollTop = top;
-  if (S.sel) $$(`[data-place="${CSS.escape(S.sel)}"]`).forEach(e => e.classList.add('sel'));
-}
-
-async function saveCategory(place, category, scope) {
-  setSave('Saving…');
-  try {
-    if (HOSTED) await saveChoice(place, category, scope);
-    else await getJSON('/api/category', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date: S.date, place, category, scope }) });
-    await reloadPage();
-    setSave('Saved');
-  } catch (e) {
-    setSave('Not saved: ' + e.message, true);
-  }
-}
-const savePageNote = () => post({ note: $('#pageNote').value });
-
-function scrollToBox([y0, x0, y1, x1]) {
-  const pane = $('#photoPane'), stage = $('#stage');
-  pane.scrollTo({ left: (x0 + x1) / 2000 * stage.offsetWidth - pane.clientWidth / 2,
-    top: (y0 + y1) / 2000 * stage.offsetHeight - pane.clientHeight / 2, behavior: 'smooth' });
-}
-
-const trail = [];
-function select(place, from) {
-  if (!place) return openList();
-  if(!S.by[place])return;
-  if(place===S.sel){ closeList(); updateNavigation(); return; }
-  if(['trace','photo','side','key'].includes(from) && S.sel && S.sel!==place) {
-    trail.push({place:S.sel, top:$('#detail').scrollTop, filter:S.filter,
-      open:$$('#detail details').map(d=>d.open), paper:$('#dPaper').value,
-      note:$('#dNote').value, status:$('#detail .seg .on')?.dataset.st});
-  } else if (from!=='back') trail.length=0;
-  if(!queue().includes(place))S.filter='all';
-  S.sel=place;
-  closeList();
-  $$('#overlay .sel').forEach(e=>e.classList.remove('sel'));
-  $(`#overlay [data-place="${CSS.escape(place)}"]`)?.classList.add('sel');
-  if (S.by[place].box && from!=='photo')scrollToBox(S.by[place].box);
-  renderDetail();
-}
-function goBack(){
-  const previous=trail.pop();
-  if(!previous){
-    if(S.origin)return openPage(S.origin.date,'',S.origin.place);
-    const list=queue(),i=list.indexOf(S.sel);
-    if(i>0)select(list[i-1],'back');
-    return;
-  }
-  S.filter=previous.filter;
-  select(previous.place,'back');
-  $$('#detail details').forEach((d,i)=>d.open=!!previous.open[i]);
-  $('#dPaper').value=previous.paper;
-  $('#dNote').value=previous.note;
-  const active=$('#detail .seg .on');
-  if(active?.dataset.st!==previous.status){
-    if(previous.status)$(`#detail [data-st="${previous.status}"]`).click();
-    else active?.click();
-  }
-  $('#detail').scrollTop=previous.top;
-}
-
-function hover(places) {
-  $$('.hot').forEach(e => e.classList.remove('hot'));
-  for (const p of places) $$(`[data-place="${CSS.escape(p)}"]`).forEach(e => e.classList.add('hot'));
-}
-
-function setZoom(z, ax, ay) {
-  const pane = $('#photoPane'), stage = $('#stage');
-  z = Math.min(5, Math.max(0.25, z));
-  ax ??= pane.clientWidth / 2;
-  ay ??= pane.clientHeight / 2;
-  const fx = (pane.scrollLeft + ax) / stage.offsetWidth, fy = (pane.scrollTop + ay) / stage.offsetHeight;
-  S.zoom = z;
-  stage.style.width = z * 100 + '%';
-  $('#zoomLabel').textContent = Math.round(z * 100) + '%';
-  pane.scrollLeft = fx * stage.offsetWidth - ax;
-  pane.scrollTop = fy * stage.offsetHeight - ay;
-}
-
-function fitPage() {
-  const pane = $('#photoPane'), img = $('#photo');
-  if (!img.naturalWidth) return;
-  setZoom(Math.min(1, pane.clientHeight / pane.clientWidth * img.naturalWidth / img.naturalHeight));
-  pane.scrollTo(0, 0);
-}
-
-// The photo slides. Drag the bar beside it, or click the bar to hide and show it. Wide and narrow screens keep their own size.
-const photoArea = $('main'), split = $('#split'), narrow = matchMedia('(max-width:900px)');
-const photoSize = { wide: 36, tall: 39, shut: false };
-try { Object.assign(photoSize, JSON.parse(localStorage.getItem('hisaab_photo'))); } catch {}
-
-function layPhoto() {
-  const size = photoSize.shut ? 0 : photoSize[narrow.matches ? 'tall' : 'wide'];
-  photoArea.style.setProperty('--photo', size + '%');
-  photoArea.classList.toggle('noPhoto', photoSize.shut);
-  split.setAttribute('aria-orientation', narrow.matches ? 'horizontal' : 'vertical');
-  split.setAttribute('aria-valuenow', size);
-  split.title = photoSize.shut ? 'Show the photo' : 'Drag to resize the photo, click to hide it';
-}
-
-function resizePhoto(percent) {
-  photoSize.shut = percent < 10;
-  if (!photoSize.shut) photoSize[narrow.matches ? 'tall' : 'wide'] = Math.round(Math.min(65, Math.max(18, percent)));
-  layPhoto();
-}
-
-function keepPhoto() {
-  try { localStorage.setItem('hisaab_photo', JSON.stringify(photoSize)); } catch {}
-  const l = S.by[S.sel];
-  if (l?.box) scrollToBox(l.box);
-}
-
-function togglePhoto() {
-  photoSize.shut = !photoSize.shut;
-  layPhoto();
-  keepPhoto();
-}
-
-function step(dir) {
-  const list = S.index.filter(shown);
-  const next = list[list.findIndex(p => p.date === S.date) + dir];
-  if (next) openPage(next.date);
-}
-
-const monthName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-
+// ---------- month summary, khata, uploads ----------
 function sumCell(s, pages, u, tol, offDays) {
   if (!s.days) return `<td class="muted">0 of ${pages} compared</td>`;
   const cls = HisaabModel.comparisonClass(s, pages, tol);
   const off = offDays && s.off ? `<div class="sub">${s.off} day${s.off > 1 ? 's' : ''} off</div>` : '';
   return `<td class="${cls}" title="${s.days} days compared · page total ${val(s.page, u)}">${diff(s.diff, u)}${off}${s.days < pages ? `<div class="sub">${s.days} of ${pages} compared</div>` : ''}</td>`;
 }
-
 async function showMonths() {
-  const rows = (await getJSON('/api/months')).filter(m => m.month >= FY_START.slice(0, 7) || $('#early').checked);
+  const rows = (await getJSON('/api/months')).filter(m => m.month >= FY_START.slice(0, 7)).map(m => {
+    const days = state => S.index.filter(p => p.date.startsWith(m.month) && stateOf(p) === state), bad = days('bad'), look = days('warn');  // as the calendar
+    return { ...m, flagged: bad.length, first_flagged: bad[0]?.date, to_review: look.length, first_review: look[0]?.date };
+  });
   const staff = await getJSON('/api/staff').catch(() => null);  // a dashboard copy from before 2 Nov has none
   const total = HisaabModel.monthlyTotals(rows);
   total.testing_pending = rows.reduce((sum, m) => sum + (m.testing_pending || 0), 0);
@@ -1624,10 +1443,10 @@ async function showMonths() {
   const creditCell = count => !count?.lines ? '<td class="muted">–</td>' :
     `<td class="${count.off?'warn':count.pending?'muted':'okc'}" title="${count.lines} entries">${count.off}` +
     (count.pending ? `<div class="sub">${count.pending} pending</div>` : '') + '</td>';
-  const toReview = m => !m.to_review ? '' : `<div class="sub">${m.first_review ? `<a href="#" data-go="${m.first_review}" title="Open the first page to look at">${m.to_review} to review</a>` : `${m.to_review} to review`}</div>`;
+  const toReview = m => !m.to_review ? '' : `<div class="sub">${m.first_review ? `<a href="#" data-go="${m.first_review}" title="Open the first page to look at">${m.to_review} to check</a>` : `${m.to_review} to check`}</div>`;
   const cells = m => `<td>${m.pages}</td><td class="${m.flagged ? 'bad' : 'okc'}">` +
-    (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first page with a mismatch">${m.flagged} ❌</a>` : m.flagged ? `${m.flagged} ❌` : '0') +
-    toReview(m) + `</td><td class="${m.failed ? 'bad' : 'okc'}">${m.failed}</td><td>${review(m.review)}</td>` +
+    (m.first_flagged ? `<a href="#" data-go="${m.first_flagged}" title="Open the first page with a mismatch">${m.flagged}</a>` : m.flagged) +
+    toReview(m) + `</td><td>${review(m.review)}</td>` +
     sumCell(m.sums.phonepe, m.pages, '₹', 100, true) + sumCell(m.sums.card, m.pages, '₹', 100, true) + sumCell(m.sums.deposits, m.pages, '₹', 100, true) + vinay(m.vinay, m.pages) +
     `<td class="${m.unmatched ? 'warn' : 'muted'}" title="Udhar parties' bank and co-op receipts written on no page">${m.unmatched ? inr(m.unmatched) : '–'}</td>` +
     sumCell(m.sums.sales, m.pages, '₹', null, true) + sumCell(m.sums.hsd_litres, m.pages, 'L', null, true) + sumCell(m.sums.ms_litres, m.pages, 'L', null, true) +
@@ -1637,7 +1456,7 @@ async function showMonths() {
   $('#months').innerHTML = `<div class="mhead"><h2>Month summary</h2><span class="muted">${rows.length ? monthName(rows[0].month) + ' – ' +
     monthName(rows[rows.length - 1].month) : ''} · each figure is the page minus the other side</span><span class="spacer"></span>` +
     '<button id="monthsClose" title="Close (Esc)">×</button></div><div class="mtable"><table class="months"><thead><tr><th>Month</th><th>Pages</th>' +
-    '<th title="Days with a figure that doesn’t match. Days with only something to look at are counted below.">Mismatch days</th><th>Sums ✗</th><th title="Your marks: OK on paper / Differs / To check">Your review</th><th>PhonePe</th><th>Card</th>' +
+    '<th title="Days with a figure that doesn’t match. Days with only something to look at are counted below.">Days that don’t match</th><th title="Your marks: OK on paper / Differs / To check">Your review</th><th>PhonePe</th><th>Card</th>' +
     '<th>Co-op deposits</th><th>Vinay Gas</th><th>Receipts on no page</th><th>Sales vs IRAS</th><th>HSD litres</th><th>MS litres</th>' +
     '<th>Testing days to check</th><th title="Days whose IRAS data isn’t whole (sales estimated from the meters, records short of the FCC’s count) or carries a dispenser warning">IRAS days flagged</th><th>Udhar · IRAS to check</th><th>Khata to check</th></tr></thead><tbody>' +
     rows.map(m => `<tr><th><a href="#" data-go="${m.first}" title="Open the month's first page">${monthName(m.month)}</a></th>${cells(m)}</tr>`).join('') +
@@ -1650,11 +1469,10 @@ async function showMonths() {
     'counts the pages whose IRAS data has a gap (hover for the sales estimated from the meters), falls short of the FCC’s own count, or ' +
     'carries a dispenser warning. Udhar not found counts the udhar entries with no dispenser sale (or run of sales on one ' +
     'nozzle) of their amount or litres on their day or the day either side. Click a month to open ' +
-    'its first page, or a count under Mismatch days to open the first such page.</p>';
+    'its first page, or a count of days to open the first such page.</p>';
   $('#monthsClose').onclick = () => { $('#months').hidden = true; };
   $('#months').hidden = false;
 }
-
 function staffTable(st, rows) {  // each person's salaries by the month they were paid, with the advances each should cut
   if (!st || !st.people.length) return '';
   const MARK = { cut: ['✓', 'okc', 'the advances were cut from it'], not_cut: ['✗', 'bad', 'the full salary went out although advances were taken'],
@@ -1685,7 +1503,6 @@ function staffTable(st, rows) {  // each person's salaries by the month they wer
     'went out although advances were taken · ◐ differs from the salaries either side (a raise, part of a month, someone leaving). Hover a cell for the ' +
     'dates. A line saying salary or naming a month is a salary (paid late if the month is older); otherwise the largest payment by the 13th is.</p>';
 }
-
 function catTable(rows, key, title) {
   const inr0 = v => '₹' + Math.round(v).toLocaleString('en-IN');
   const { cats, order, totals, monthly, total } = HisaabModel.categoryTotals(rows, key);
@@ -1697,7 +1514,6 @@ function catTable(rows, key, title) {
     '</tbody><tfoot><tr><th>Total</th>' + monthly.map(v => `<td>${inr0(v)}</td>`).join('') +
     `<td>${inr0(total)}</td></tr></tfoot></table></div>`;
 }
-
 async function showKhata() {  // ops/khata_view.py: the ledger book's accounts against the pages, sales and banks
   const k = await getJSON('/api/khata');
   const day = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–';
@@ -1770,13 +1586,11 @@ function showInbox() {
   $('#upload').onclick = upload;
   loadJobs();
 }
-
 function pick(files) {
   picked = files;
   $('#picked').textContent = files.map(f => `${f.name} (${Math.round(f.size / 1024)} KB)`).join(', ');
   $('#upload').disabled = !files.length;
 }
-
 async function upload() {
   const kind = document.querySelector('input[name="kind"]:checked').value;
   const batch = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + kind;
@@ -1795,7 +1609,6 @@ async function upload() {
     $('#upload').disabled = false;
   }
 }
-
 function jobHtml(j) {
   const what = j.kind === 'ledgers' ? `${j.label}: ${day(j.day)}` : j.label;
   const pages = j.kind === 'hisaab' && j.status === 'done' ? '<div class="jact">' + j.pages.map(d =>
@@ -1807,7 +1620,6 @@ function jobHtml(j) {
       `<div class="${s.ok ? '' : 'bad'}">${s.ok ? '✓' : '✗'} ${esc(s.name)}</div>${s.out ? `<pre>${esc(s.out)}</pre>` : ''}`).join('') +
       '</details>' : '') + '</div>';
 }
-
 async function loadJobs() {
   clearTimeout(jobTimer);
   const jobs = await getJSON('/api/jobs');
@@ -1823,7 +1635,6 @@ async function loadJobs() {
   if (!$('#inbox').hidden) $('#jobs').innerHTML = jobs.length ? jobs.map(jobHtml).join('') : 'No uploads yet.';
   if (jobs.some(j => j.status === 'queued' || j.status === 'running')) jobTimer = setTimeout(loadJobs, 2000);
 }
-
 async function addToLedgers(date) {
   try {
     await postJSON('/api/ledgers', { date });
@@ -1833,7 +1644,27 @@ async function addToLedgers(date) {
   }
 }
 
+// ---------- controls ----------
+const put = (id, k) => { $(id).innerHTML = icon(k); };
+put('#prev', 'left'); put('#next', 'right'); put('#photoBtn', 'photo'); put('#menu summary', 'menu');
+put('#zoomIn', 'plus'); put('#zoomOut', 'minus'); put('#photoClose', 'close');
+try { if (localStorage.getItem('hisaab_hide_photo')) document.body.classList.add('noPhoto'); } catch {}
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+$('#dateBtn').onclick = () => S.date && showCalendar();
+$('#photoBtn').onclick = () => togglePhoto();
+$('#photoClose').onclick = () => togglePhoto(false);
+$('#calendar').onclick = e => {
+  const b = e.target.closest('button');
+  if (e.target === $('#calendar') || b?.hasAttribute('data-shut')) return $('#calendar').close();
+  if (b?.dataset.month) return showCalendar(b.dataset.month);
+  const d = b?.hasAttribute('data-latest') ? S.index.at(-1).date : b?.dataset.day;
+  if (d) { $('#calendar').close(); openPage(d); }
+};
+$('#menu').addEventListener('click', () => $$('.full').forEach(el => { el.hidden = true; }), true);  // one view at a time
+$('#monthsBtn').onclick = showMonths;
 $('#inboxBtn').onclick = showInbox;
+if (HOSTED) $('#khataBtn').hidden = true; else $('#khataBtn').onclick = showKhata;
 $('#inbox').addEventListener('click', async e => {
   const t = e.target.closest('[data-apply], [data-ledgers], [data-go]');
   if (!t) return;
@@ -1851,9 +1682,6 @@ $('#inbox').addEventListener('click', async e => {
   }
   loadJobs();
 });
-
-$('#monthsBtn').onclick = showMonths;
-if (HOSTED) $('#khataBtn').hidden = true; else $('#khataBtn').onclick = showKhata;
 $('#months').addEventListener('click', e => {
   const a = e.target.closest('[data-go]');
   if (!a) return;
@@ -1861,140 +1689,74 @@ $('#months').addEventListener('click', e => {
   $('#months').hidden = true;
   openPage(a.dataset.go);
 });
-$('#flag').onclick=()=>openList('review');
-$('#seq').onclick=$('#all').onclick=()=>openList();
-$('#records').onclick=()=>{
-  openList();$('#tools').open=false;$('#support').open=true;
-  $('#content').scrollIntoView({block:'start'});
-};
-$('#closeList').onclick=()=>{
-  if(!queue().includes(S.sel))S.filter='all';
-  closeList();updateNavigation();
-};
-$('#filter').onclick=e=>{
-  const filter=e.target.closest('[data-filter]');
-  if(filter)openList(filter.dataset.filter);
-};
-$('#back').onclick=goBack;
-$('#forward').onclick=()=>{
-  const list=queue(), next=list[list.indexOf(S.sel)+1];
-  if(next)select(next,'trace');else openList();
-};
-$('#overlay').addEventListener('click', e => { const r = e.target.closest('rect'); if (r) select(r.dataset.place, 'photo'); });
-$('#overlay').addEventListener('mouseover', e => { const r = e.target.closest('rect'); hover(r ? [r.dataset.place] : []); });
-$('#overlay').addEventListener('mouseleave', () => hover([]));
-$('#detail').addEventListener('click', e => {
-  const photo=e.target.closest('[data-photo]');
-  if(photo){
-    if(photo.dataset.photo==='current')return $('#inspect').click();
-    const prev=S.by[S.sel].previous;
-    return openPage(prev.date,'',prev.place,{date:S.date,place:S.sel});
+$('#sheet').addEventListener('click', async e => {
+  const photo = e.target.closest('[data-photo]');
+  if (photo) {
+    const l = S.by[S.sel];
+    if (photo.dataset.photo === 'previous') return openPage(l.previous.date, '', l.previous.place);
+    togglePhoto(true);
+    setZoom(Math.min(4, Math.max(1, 520 / (l.box[3] - l.box[1]))));
+    return scrollToBox(l.box);
   }
-  const button = e.target.closest('[data-jump]');
-  if (button && !button.disabled) select(button.dataset.jump, 'trace');
-});
-$('#side').addEventListener('click', e => {
-  const jump = e.target.closest('[data-jump]');
-  if (jump) return select(jump.dataset.jump, 'side');
-  const target = e.target.closest('[data-target]');
-  if (target) {
-    const section = document.getElementById(target.dataset.target);
-    if (section) section.scrollIntoView({block:'start'});
+  const unmark = e.target.closest('[data-unmark]');
+  if (unmark) return saveLine(unmark.dataset.unmark, { status: '', paper: '', note: '' });
+  const filter = e.target.closest('[data-filter]');
+  if (filter) {
+    S.filter = filter.dataset.filter === S.filter ? 'all' : filter.dataset.filter;
+    S.sel = null;
+    return redraw();
+  }
+  const bill = e.target.closest('[data-bill-date]');
+  if (bill) {
+    const d = bill.dataset.billDate, line = Number(bill.dataset.billLine);
+    if (d !== S.date) await openPage(d);
+    if (d !== S.date) return;
+    const row = S.page.lines.find(l => l.section === 'udhar' && l.item === 'entry' && l.line_no === line);
+    if (row) select(row.place); else $('#pageMessage').textContent = 'The saved bill link points to a Hisaab row that is no longer on this page.';
     return;
   }
-  const t = e.target.closest('[data-place], [data-places]');
-  if (!t || e.target.closest('summary')) return;
-  if (t.dataset.place) return select(t.dataset.place, 'side');
-  const first = t.dataset.places.split(' ').find(p => S.by[p]?.box);
-  if (first) scrollToBox(S.by[first].box);
+  const to = e.target.closest('[data-day]');
+  if (to) return openPage(to.dataset.day);
+  const jump = e.target.closest('[data-jump]');
+  if (jump) select(jump.dataset.jump, jump.closest('#lines') ? 'row' : 'link');
 });
-$('#content').addEventListener('mouseover', e => {
-  const t = e.target.closest('[data-place], [data-places]');
-  hover(!t ? [] : t.dataset.place ? [t.dataset.place] : t.dataset.places.split(' ').filter(Boolean));
+$('#overlay').addEventListener('click', e => {
+  const r = e.target.closest('rect');
+  if (!r) return;
+  document.body.classList.remove('photoOpen');
+  select(r.dataset.place, 'photo');
 });
-$('#content').addEventListener('mouseleave', () => hover([]));
 $('#photoPane').addEventListener('wheel', e => {
   if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
   const r = $('#photoPane').getBoundingClientRect();
   setZoom(S.zoom * Math.min(1.25, Math.max(0.8, Math.exp(-e.deltaY * 0.01))), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
-document.addEventListener('keydown', e => {
-  if (e.target.closest('input, textarea, select')) return;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    const list=queue(), i = list.indexOf(S.sel);
-    select(list[i < 0 ? 0 : Math.min(list.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))], 'key');
-  }
-  else if (e.key === 'Escape') {
-    if (!$('#inbox').hidden) $('#inbox').hidden = true;
-    else if (!$('#months').hidden) $('#months').hidden = true;
-    else if (!$('#khata').hidden) $('#khata').hidden = true;
-    else if ($('#side').classList.contains('onTop')) $('#closeList').click();
-    else goBack();
-  }
-  else if (e.key === '+' || e.key === '=') setZoom(S.zoom * 1.25);
-  else if (e.key === '-') setZoom(S.zoom / 1.25);
-  else if (e.key === '0') setZoom(1);
-});
 $('#marks').onclick = e => {
   const show = e.target.getAttribute('aria-pressed') !== 'true';
   e.target.setAttribute('aria-pressed', String(show));
   $('#overlay').style.visibility = show ? 'visible' : 'hidden';
 };
-document.addEventListener('click', e => {
-  if (!e.target.closest('#tools') || e.target.closest('#monthsBtn,#inboxBtn,#khataBtn')) $('#tools').open = false;
-});
-split.onpointerdown = down => {
-  if (down.button) return;
-  split.setPointerCapture(down.pointerId);
-  const box = photoArea.getBoundingClientRect(), before = { ...photoSize };
-  let moved = false;
-  const stop = () => { split.onpointermove = split.onpointerup = split.onpointercancel = null; };
-  split.onpointermove = e => {
-    moved ||= Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 4;
-    if (moved) resizePhoto(100 * (narrow.matches ? (e.clientY - box.top) / box.height : (e.clientX - box.left) / box.width));
-  };
-  split.onpointerup = () => {
-    stop();
-    if (!moved) return togglePhoto();
-    if (photoSize.shut) Object.assign(photoSize, before, { shut: true });  // dragged shut, it reopens at the size it had
-    keepPhoto();
-  };
-  split.onpointercancel = () => { stop(); keepPhoto(); };
-};
-split.onkeydown = e => {
-  const move = { ArrowLeft: -4, ArrowUp: -4, ArrowRight: 4, ArrowDown: 4 }[e.key];
-  if (!move && e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  e.stopPropagation();  // elsewhere the arrows change the day and the entry
-  if (!move || photoSize.shut) return togglePhoto();
-  resizePhoto(photoSize[narrow.matches ? 'tall' : 'wide'] + move);
-  keepPhoto();
-};
-narrow.onchange = layPhoto;
-layPhoto();
-$('#prev').onclick = () => step(-1);
-$('#next').onclick = () => step(1);
-$('#pick').onchange = e => openPage(e.target.value);
-$('#content').addEventListener('click', async e => {
-  const button = e.target.closest('[data-bill-date]');
-  if (!button) return;
-  const d = button.dataset.billDate, line = Number(button.dataset.billLine);
-  if (d !== S.date) await openPage(d);
-  if (d !== S.date) return;
-  const row = S.page.lines.find(l => l.section === 'udhar' && l.item === 'entry' && l.line_no === line);
-  if (row) select(row.place, 'side');
-  else $('#pageMessage').textContent = 'The saved bill link points to a Hisaab row that is no longer on this page.';
-});
-$('#goDate').onchange = e => { if (e.target.value) openPage(e.target.value); };
-$('#only').onchange = fillPicker;
-$('#early').onchange = () => { fillPicker(); if (!$('#months').hidden) showMonths(); };
 $('#zoomIn').onclick = () => setZoom(S.zoom * 1.25);
 $('#zoomOut').onclick = () => setZoom(S.zoom / 1.25);
 $('#fitWidth').onclick = () => setZoom(1);
 $('#fitPage').onclick = fitPage;
+document.addEventListener('click', e => { if (!e.target.closest('#menu > summary')) $('#menu').open = false; });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select') || $('#calendar').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  const full = ['#inbox', '#months', '#khata'].map(id => $(id)).find(el => !el.hidden);
+  if (e.key === 'Escape') {
+    if (full) full.hidden = true;
+    else if (document.body.classList.contains('photoOpen')) togglePhoto(false);
+    else if (S.sel) select(S.sel, 'row');
+  }
+  else if (full) return;
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
+  else if (e.key === 'p' || e.key === 'P') togglePhoto();
+  else if (e.key === '+' || e.key === '=') setZoom(S.zoom * 1.25);
+  else if (e.key === '-') setZoom(S.zoom / 1.25);
+  else if (e.key === '0') setZoom(1);
+});
 
 (async () => {
   if (HOSTED) {
