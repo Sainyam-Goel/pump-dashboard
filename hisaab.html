@@ -365,7 +365,7 @@ const HisaabModel = (() => {
   // ok: another record or the counted cash agrees, or it is worked out only from such figures.  adds: the sums hold.
   // paper: nothing outside the page records it.  known: a difference already explained or accepted.
   // wait: the record that would confirm it is not loaded.  warn: look at it.  bad: it differs.
-  const OUTSIDE = /^(IRAS|PhonePe|Bank credit|Customer Khata|Khata |Litres × IRAS|Salary sheet|Vehicle notebook|Personal fuel|TT delivery|Counted cash|Previous day)/;
+  const OUTSIDE = /^(IRAS|PhonePe|Bank credit|Bank deposit|Electricity receipt|Customer Khata|Khata |Litres × IRAS|Salary sheet|Vehicle notebook|Personal fuel|TT delivery|Counted cash|Previous day)/;
   const figureOf = l => l.amount ?? l.reading ?? l.rate ?? l.liters;
 
   // An equation belongs to its result. Inputs keep their own independent source checks.
