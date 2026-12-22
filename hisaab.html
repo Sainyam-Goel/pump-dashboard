@@ -425,7 +425,8 @@ const HisaabModel = (() => {
     for (const c of l.math) if (c.failed && realFailure(c, l)) add('bad', c.message || c.check, 'Sum');
     const has = state => reasons.find(r => r.state === state);
     if (l.disputed?.length && !has('ok')) add('warn', 'Two readings of the photo disagree. Check the paper.', 'Reading');
-    let main = has('bad') || has('warn') || has('ok') || has('wait') || has('known') || has('copy') || has('adds') ||
+    const slip = found.find(e => e.slip);  // the figure itself is wrong, whatever else agrees
+    let main = has('bad') || has('warn') || (slip && { state: 'known', text: slip.detail, title: slip.title }) || has('ok') || has('wait') || has('known') || has('copy') || has('adds') ||
       { state: l.math.length ? 'adds' : 'paper', text: '', title: '' };
     const note = page.notes?.lines?.[l.place], cause = causeOf(main, l.place);
     // An OK given to an earlier reading of the line no longer counts; a doubt about it stands until you clear it.
@@ -918,14 +919,17 @@ function sourceText(l) {  // under each figure: what it was checked against
 // One plain sentence for a difference.
 function problem(l) {
   const r = l.reason, ev = (l.evidence || []).find(e => e.title === r.title), src = (l.sources || []).map(i => S.page.sources[i]).find(s => s.name === r.title);
+  // A known difference says why; "the same as the day before" only where that is the reason.
+  const known = l.verdict !== 'known' ? '' : ev?.why ? '. ' + tidy(ev.why) : /Same difference as the day before/.test(r.text) ? '. Same as the day before' : /starts from the sums/.test(r.text) ? '. The last page closed with this difference' : '';
   const number = ev?.value && Number(String(ev.value).replace(/[^\d.-]/g, '')), here = l.section === 'meter' ? l.reading : l.amount ?? l.liters;
   if (r.title === 'Shortage') {
     const m = /Counted ₹(-?[\d.,]+) minus sum of cash movements ₹(-?[\d.,]+)/.exec(r.text), [count, sum] = m ? m.slice(1).map(x => Number(x.replace(/,/g, ''))) : [];
-    if (m) return `${inr(Math.abs(count - sum))} ${count < sum ? 'short' : 'over'}: counted ${inr(count)}, the day’s sums give ${inr(sum)}${l.verdict === 'known' ? '. Same as the day before' : ''}${(c => c ? `. It was ${inr(+c[1])} the day before: ${inr(+c[2])} changed` : '')(/was ₹([\d.]+) the day before, so it changed by ₹([\d.]*\d)/.exec(r.text))}`;
+    if (m) return `${inr(Math.abs(count - sum))} ${count < sum ? 'short' : 'over'}: counted ${inr(count)}, the day’s sums give ${inr(sum)}${(c => c ? `. It was ${inr(+c[1])} the day before: ${inr(+c[2])} changed` : '')(/was ₹([\d.]+) the day before, so it changed by ₹([\d.]*\d)/.exec(r.text))}${known}`;
   }
   if (r.title === 'Last closing' && l.previous) return `The last closing meter was ${val(l.previous.value, 'L')}`;
   if (['PhonePe settlement', 'Previous day’s count', 'Counted cash'].includes(r.title) && number)
-    return `${recordName(r.title)} ${inr(number)}, this is ${inr(Math.abs(here - number))} ${here > number ? 'more' : 'less'}${l.verdict === 'known' ? '. Same difference as the day before' : ''}`;
+    return `${recordName(r.title)} ${inr(number)}, this is ${inr(Math.abs(here - number))} ${here > number ? 'more' : 'less'}${known}`;
+  if (known && ev.why) return tidy(ev.why);
   if (src && src.other != null) return `${recordName(src.name)} ${val(src.other, src.unit)}, the page is ${sourceGap(src)}. ${tidy(r.text)}`.trim();
   if (r.title === 'Sum') {
     const m = /written (-?[\d.]+), sums to (-?[\d.]+)/.exec(r.text);
@@ -996,13 +1000,21 @@ function headHtml() {
     const more = x.places.length > 1 ? ` (${x.places.length} lines)` : '', inside = `${icon(x.state, x.state)}<span><b>${esc(title)}</b>${more}<p>${esc(first ? problem(first) : tidy(x.text))}</p></span>`;
     return first ? `<button class="issue" data-jump="${esc(first.place)}">${inside}${icon('right', 'paper')}</button>` : `<div class="issue">${inside}${x.mark ? `<button class="link" data-unmark="${esc(x.mark)}">Clear</button>` : ''}</div>`;
   }).join('');
+  // Differences with a known cause: nothing to do, but the day says what was wrong and why.
+  const told = new Map();
+  for (const l of lines) for (const e of l.evidence || []) if (e.why && !told.has(e.why)) told.set(e.why, l);
+  for (const f of S.page.findings || []) if (f.why && !told.has(f.why)) told.set(f.why, null);
+  const knownRows = [...told].map(([why, l]) => {
+    const inside = `${icon('dash', 'known')}<span>${l ? `<b>${esc(entryTitle(l))} ${esc(entryValue(l))}</b>` : '<b>Whole day</b>'}<p>${esc(tidy(why))}</p></span>`;
+    return l ? `<button class="issue" data-jump="${esc(l.place)}">${inside}${icon('right', 'paper')}</button>` : `<div class="issue">${inside}</div>`;
+  }).join('');
   const groups = Object.entries(GROUPS).map(([k, [name, states]]) => [k, name, states.reduce((a, s) => a + counts[s], 0)]).filter(g => g[2]);
   const tone = { check: counts.bad ? 'bad' : 'warn', ok: 'ok', paper: 'paper', wait: 'wait' };
   return `<section class="card"><div class="head"><p class="muted">${day(S.date, true)}</p>
     <h1>${issues.length ? `${issues.length} thing${issues.length === 1 ? '' : 's'} to check` : 'Nothing to check'}</h1>
     <div class="stats"><div><span class="muted">Fuel sold</span><b>${inr(sum(l => l.section === 'sales' && l.item === 'amount'))}</b></div>
       <div><span class="muted">Cash counted</span><b>${count ? inr(count.amount) : '–'}</b></div>
-      <div><span class="muted">Against sums</span><b>${cash}</b></div></div></div>${rows}
+      <div><span class="muted">Against sums</span><b>${cash}</b></div></div></div>${rows}${knownRows ? `<div class="proof muted">Known differences</div>${knownRows}` : ''}
     <div class="proof"><div class="bar" aria-hidden="true">${groups.map(([k, , c]) => `<i class="b-${tone[k]}" style="flex:${c}"></i>`).join('')}</div>
     <div class="filters" role="group" aria-label="Show"><button data-filter="all" aria-pressed="${S.filter === 'all'}">All ${total}</button>${groups.map(([k, name, c]) =>
       `<button data-filter="${k}" aria-pressed="${S.filter === k}">${mark(tone[k])}${name} ${c}</button>`).join('')}</div>
@@ -1084,8 +1096,8 @@ function detailHtml(l) {
     const show = x => c.check.includes('litres add up') ? val(x.liters, 'L') : entryValue(x);
     const op = l.item === 'diff' || l.item === 'sale_liters' ? ' − ' : l.item === 'amount' && l.section === 'sales' ? ' × ' : ' + ';
     if (l.item === 'diff') others.sort((a, b) => (a.item === 'yesterday') - (b.item === 'yesterday'));
-    const text = trace || (others.length && others.length < 9 ? `${others.map(show).join(op)} ${c.failed ? '≠' : '='} ${show(l)}` : `${others.length} entries`);
-    return `<div class="check">${mark(c.failed && l.verdict === 'bad' ? 'bad' : 'ok')}<span class="formula" style="grid-column:2/-1;padding:0">${esc(text)}</span>${c.failed ? `<p>${esc(tidy(c.message || c.check))}</p>` : ''}</div>`;
+    const text = trace || (others.length && others.length < 9 ? `${others.map(show).join(op)} ${c.failed || c.known ? '≠' : '='} ${show(l)}` : `${others.length} entries`);
+    return `<div class="check">${mark(c.known ? 'known' : c.failed && l.verdict === 'bad' ? 'bad' : 'ok')}<span class="formula" style="grid-column:2/-1;padding:0">${esc(text)}</span>${c.failed || c.known ? `<p>${esc(tidy(c.known || c.message || c.check))}</p>` : ''}</div>`;
   }).join('') + '</div>');
   const facts = [l.why && 'Settled on the photo: ' + l.why, l.fuel_by && l.fuel_by !== 'written' && `${l.fuel_shown}: ${FUEL_BY[l.fuel_by]}${l.fuel_note ? ` (${l.fuel_note})` : ''}`,
     l.note, l.party && l.label && l.party !== l.label && `Written “${l.label}”`, S.page.boxed && !l.box && 'Not marked on the photo.'].filter(Boolean);
