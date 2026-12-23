@@ -371,7 +371,7 @@ export function monthProfit(a, end, familyFuel = 0) {
   const interest = x.coopThrough >= end ? x.coopInterest : null;
   const known = net != null && !a.estimate.beforeKharchaDays && x.fuelLoss != null && interest != null;
   const profit = known ? net - x.fuelLoss - interest - x.discounts + smallSales : null;
-  return {fuelLoss:x.fuelLoss, litres:x.fuelLossLitres, interest, interestThrough:x.coopThrough, discounts:x.discounts,
+  return {fuelLoss:x.fuelLoss, litres:x.fuelLossLitres, gaugeJumps:x.gaugeJumps, interest, interestThrough:x.coopThrough, discounts:x.discounts,
     smallSales, familyFuel, profit, beforeFamily:known && familyFuel ? profit + familyFuel : null};
 }
 

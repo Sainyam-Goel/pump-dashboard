@@ -658,7 +658,7 @@ function monthProfitRows(a) {
   const unknown = '<span class="amt text-muted">not known yet</span>';
   let html = '<div class="bin-header">Costs outside the operating estimate</div>';
   html += row(m.fuelLoss<0 ? 'Fuel gain' : 'Fuel loss', m.fuelLoss==null ? unknown : cost(m.fuelLoss), m.litres
-    ? `MS ${fmtL(m.litres.MS)} &bull; HSD ${fmtL(m.litres.HSD)}. Tank at the start + invoiced &minus; sold &minus; tank at the end, at cost. The gauges can be off by a few hundred litres.`
+    ? `MS ${fmtL(m.litres.MS)} &bull; HSD ${fmtL(m.litres.HSD)}. Tank at the start + invoiced &minus; sold &minus; tank at the end, at cost. The gauges can be off by a few hundred litres.${m.gaugeJumps ? ` Left out: the gauges changed when a tank sensor was repaired (${Object.entries(m.gaugeJumps).sort().reverse().map(([fuel,l])=>`${fuel} ${l>0?'+':'&minus;'}${fmtL(Math.abs(l))}`).join(', ')}).` : ''}`
     : 'Needs the tank gauges on the 1st of this month and of the next, and every day\u2019s sales.');
   html += row('Co-op interest', m.interest==null ? unknown : m.interest ? cost(m.interest) : '<span class="amt">none</span>',
     m.interest==null ? `The co-op statement is loaded up to ${fmtDate(m.interestThrough)}.` : 'Interest/Charges on the co-op statement');
